@@ -2,20 +2,20 @@ import asyncio
 
 import pytest
 
-from core.domain.context import RequestContext
-from core.domain.evidence import Evidence, SourceType
-from document.rag.facades.rag import RAGPortAdapter
-from document.rag.config import RagPipelineConfig
+from contracts.domain.context import RequestContext, acl_allow_all_docs
+from contracts.domain.evidence import Evidence, SourceType
+from knowledge.rag.facades.rag import RAGPortAdapter
+from knowledge.rag.config import RagPipelineConfig
 from dataclasses import replace
-from document.rag.components.embedding.mock import MockEmbeddingModel
-from document.rag.components.rerank.mock import MockRerankModel
-from document.rag.application.indexing.service import IndexService
-from document.rag.application.retrieval.rerank_utils import apply_rerank
-from document.rag.application.retrieval.rewrite.multi_query import QueryRewriterPipeline
-from document.rag.application.retrieval.router.router import RetrievalRouter
-from agent_platform.storage.adapters.chroma.vector_adapter import ChromaVectorAdapter
-from agent_platform.storage.adapters.graph.memory_graph_adapter import MemoryGraphAdapter
-from agent_platform.storage.adapters.sqlite.relational_adapter import AsyncSQLiteRelationalAdapter
+from knowledge.rag.components.embedding.mock import MockEmbeddingModel
+from knowledge.rag.components.rerank.mock import MockRerankModel
+from knowledge.rag.application.indexing.service import IndexService
+from knowledge.rag.application.retrieval.rerank_utils import apply_rerank
+from knowledge.rag.application.retrieval.rewrite.multi_query import QueryRewriterPipeline
+from knowledge.rag.application.retrieval.router.router import RetrievalRouter
+from infra.storage.adapters.chroma.vector_adapter import ChromaVectorAdapter
+from infra.storage.adapters.graph.memory_graph_adapter import MemoryGraphAdapter
+from infra.storage.adapters.sqlite.relational_adapter import AsyncSQLiteRelationalAdapter
 
 
 class _MultiQueryMock:
@@ -96,6 +96,7 @@ class TestTriBackendRerankRewrite:
             session_id="s1",
             trace_id="tr1",
             channel="test",
+            acl=acl_allow_all_docs(),
         )
         bundle = asyncio.run(
             rag.route_and_retrieve(
@@ -122,6 +123,7 @@ class TestTriBackendRerankRewrite:
             session_id="s1",
             trace_id="tr2",
             channel="test",
+            acl=acl_allow_all_docs(),
         )
         bundle = asyncio.run(
             rag.route_and_retrieve(
@@ -151,6 +153,7 @@ class TestTriBackendRerankRewrite:
             session_id="s1",
             trace_id="tr3",
             channel="test",
+            acl=acl_allow_all_docs(),
         )
         bundle = asyncio.run(
             rag.route_and_retrieve(

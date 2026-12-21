@@ -7,12 +7,12 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from core.composition.run_context import RunContext
-from core.domain.context import RequestContext
+from contracts.composition.run_context import RunContext
+from contracts.domain.context import RequestContext
 
-from app.agents.memory.l1_nudge import maybe_nudge_memory_review
-from app.agents.memory.memory_graph_state import pending_memory_delta_from_ctx
-from app.agents.orchestration.chat_config import ChatAgentConfig
+from memory.application.l1_nudge import maybe_nudge_memory_review
+from memory.application.memory_graph_state import pending_memory_delta_from_ctx
+from orchestration.chat.chat_config import ChatAgentConfig
 
 
 @pytest.mark.asyncio
@@ -41,7 +41,7 @@ async def test_nudge_writes_pending_when_facts_found():
         l1_auto_write_confidence_min=0.6,
     )
 
-    import app.agents.memory.l1_nudge as nudge_mod
+    import memory.application.l1_nudge as nudge_mod
 
     async def _fake_history(*a, **k):
         return [{"role": "user", "content": "叫我张三"}]
@@ -56,10 +56,10 @@ async def test_nudge_writes_pending_when_facts_found():
             await maybe_nudge_memory_review(ctx, nudge_interval=10, chat_cfg=cfg)
         result = await maybe_nudge_memory_review(ctx, nudge_interval=10, chat_cfg=cfg)
     finally:
-        import app.agents.orchestration.chat_nodes as cn
+        import orchestration.chat.chat_nodes as cn
 
         nudge_mod.fetch_turn_history = cn.fetch_turn_history
-        import app.agents.context_builder as cb
+        import agents.context_builder as cb
 
         nudge_mod.extract_l1_facts_from_session = cb.extract_l1_facts_from_session
 

@@ -5,28 +5,28 @@ from __future__ import annotations
 
 import pytest
 
-from core.composition.run_context import RunContext
-from core.domain.context import RequestContext
-from core.ports.memory import MemoryDelta
+from contracts.composition.run_context import RunContext
+from contracts.domain.context import RequestContext
+from contracts.ports.memory import MemoryDelta
 
-from agent_platform.memory.adapters.hot_memory_file_adapter import HotMemoryFileAdapter
-from agent_platform.memory.adapters.hot_memory_compressor_adapter import (
+from memory.adapters.hot_memory_file_adapter import HotMemoryFileAdapter
+from memory.adapters.hot_memory_compressor_adapter import (
     TruncatingHotMemoryCompressorAdapter,
 )
-from agent_platform.memory.adapters.memory_port_adapter import MemoryPortAdapter
-from agent_platform.memory.adapters.summarizer_adapter import TruncatingSummarizerAdapter
-from agent_platform.storage.adapters.sqlite.relational_adapter import (
+from memory.adapters.memory_port_adapter import MemoryPortAdapter
+from memory.adapters.summarizer_adapter import TruncatingSummarizerAdapter
+from infra.storage.adapters.sqlite.relational_adapter import (
     AsyncSQLiteRelationalAdapter,
 )
 
-from app.agents.memory.memory_graph_state import (
+from memory.application.memory_graph_state import (
     append_pending_memory_delta,
     flush_graph_pending_deltas_on_finalize,
     pending_memory_delta_from_ctx,
     rehydrate_working_memory_to_ctx,
     sync_pending_deltas_from_hot,
 )
-from core.composition.tool_dispatch import invoke_tool
+from contracts.composition.tool_dispatch import invoke_tool
 
 
 @pytest.fixture

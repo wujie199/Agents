@@ -4,16 +4,16 @@ from pathlib import Path
 
 import pytest
 
-from core.domain.context import ACL, RequestContext
-from core.domain.evidence import SourceType
-from document.rag.components.storage.bm25_local import LocalBm25Index, tokenize
-from document.rag.application.retrieval.hybrid_pipeline import (
+from contracts.domain.context import ACL, RequestContext
+from contracts.domain.evidence import SourceType
+from knowledge.rag.components.storage.bm25_local import LocalBm25Index, tokenize
+from knowledge.rag.application.retrieval.hybrid_pipeline import (
     dedupe_by_chunk_id,
     filter_by_rerank_min_score,
 )
-from document.rag.application.retrieval.helpers import search_results_to_evidences
-from document.rag.application.retrieval.router.fusion import WeightedFusion
-from core.domain.evidence import Evidence
+from knowledge.rag.application.retrieval.helpers import search_results_to_evidences
+from knowledge.rag.application.retrieval.router.fusion import WeightedFusion
+from contracts.domain.evidence import Evidence
 
 
 def test_tokenize_chinese_and_words():

@@ -1,10 +1,10 @@
 import asyncio
 import pytest
 
-from agent_platform.storage.adapters.chroma.vector_adapter import ChromaVectorAdapter
-from document.rag.application.indexing.service import IndexService
-from document.rag.components.embedding.mock import MockEmbeddingModel
-from document.rag.config import RagPipelineConfig
+from infra.storage.adapters.chroma.vector_adapter import ChromaVectorAdapter
+from knowledge.rag.application.indexing.service import IndexService
+from knowledge.rag.components.embedding.mock import MockEmbeddingModel
+from knowledge.rag.config import RagPipelineConfig
 
 
 @pytest.fixture

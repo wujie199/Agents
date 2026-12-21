@@ -1,0 +1,10 @@
+# OCR 流水线依赖（在 py3.11 等环境中安装）
+paddleocr>=3.5.0
+paddlepaddle
+pypdfium2>=4
+pymupdf>=1.24.0
+modelscope>=1.28.0
+# 正文 layout/det/rec 仅需 paddlex[ocr-core]（paddleocr 默认会装）
+# 表格 TableRecognitionPipelineV2 需要完整 ocr 扩展：
+paddlex[ocr]==3.5.2
+ftfy>=6.1.0

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Tests for shared eval text normalization."""
 
-from document.rag.evaluation.text_norm import normalize_match_text
+from knowledge.rag.evaluation.text_norm import normalize_match_text
 
 
 def test_normalize_strips_chinese_punctuation():

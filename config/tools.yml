@@ -1,2 +1,3 @@
 # 可选工具注册表（ToolPortAdapter）；内置工具在代码中自动注册
+# web_search：DuckDuckGo，见 infra/tools/builtins/web_search.py
 tools: []

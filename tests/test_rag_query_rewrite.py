@@ -3,8 +3,8 @@
 
 import pytest
 
-from core.domain.evidence import Evidence, SourceType
-from document.rag.application.retrieval.query_intent import (
+from contracts.domain.evidence import Evidence, SourceType
+from knowledge.rag.application.retrieval.query_intent import (
     apply_post_rerank_maintenance_routing,
     boost_maintenance_evidences,
     demote_faq_template_evidences,
@@ -14,16 +14,16 @@ from document.rag.application.retrieval.query_intent import (
     resolve_retrieval_tags,
     strip_query_templates,
 )
-from document.rag.application.retrieval.rewrite.rewrite_profile import (
+from knowledge.rag.application.retrieval.rewrite.rewrite_profile import (
     resolve_rewrite_profile,
 )
-from document.rag.application.retrieval.rewrite.retrieval_quality import (
+from knowledge.rag.application.retrieval.rewrite.retrieval_quality import (
     retrieval_satisfactory,
 )
-from document.rag.config.rewrite import RewriteConfig, TwoStageConfig
-from document.rag.application.retrieval.rewrite.rule_based import RuleBasedQueryRewriter
-from document.rag.application.retrieval.rewrite.combined import CombinedQueryRewriter
-from document.rag.application.retrieval.rewrite.multi_query import (
+from knowledge.rag.config.rewrite import RewriteConfig, TwoStageConfig
+from knowledge.rag.application.retrieval.rewrite.rule_based import RuleBasedQueryRewriter
+from knowledge.rag.application.retrieval.rewrite.combined import CombinedQueryRewriter
+from knowledge.rag.application.retrieval.rewrite.multi_query import (
     MultiQueryExpander,
     QueryRewriterPipeline,
 )
@@ -128,7 +128,7 @@ async def test_combined_llm_rewrite_once_not_per_rule_query():
 
 @pytest.mark.asyncio
 async def test_rewrite_queries_cap():
-    from document.rag.application.retrieval.hybrid_pipeline import _rewrite_queries
+    from knowledge.rag.application.retrieval.hybrid_pipeline import _rewrite_queries
 
     class ManyRewriter:
         def is_enabled(self):
@@ -307,7 +307,7 @@ async def test_combined_stage1_skips_llm_for_generic():
                 {"choices": [type("Choice", (), {"message": type("Msg", (), {"content": "x"})()})()]},
             )()
 
-    from document.rag.config.rewrite import RewriteConfig, TwoStageConfig, TwoStageConfig
+    from knowledge.rag.config.rewrite import RewriteConfig, TwoStageConfig, TwoStageConfig
 
     rule = RuleBasedQueryRewriter(max_queries=4)
     llm_pipe = QueryRewriterPipeline(

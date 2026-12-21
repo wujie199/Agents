@@ -19,5 +19,5 @@ steps:
   - action: list
     tool: read_json_all_title
     args_template:
-      json_path: "data/json/read.json"
+      json_path: "var/data/json/read.json"
     on_failure: abort

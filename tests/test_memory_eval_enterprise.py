@@ -8,15 +8,15 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from document.memory.evaluation.dataset import load_memory_eval_dataset
-from document.memory.evaluation.metrics import user_snapshot_kv
-from document.memory.evaluation.pipeline import (
+from memory.evaluation.dataset import load_memory_eval_dataset
+from memory.evaluation.metrics import user_snapshot_kv
+from memory.evaluation.pipeline import (
     eval_hitl_finalize_row,
     eval_l4_merge_row,
     run_memory_eval,
 )
-from document.memory.evaluation.run import run_memory_eval_job
-from document.memory.evaluation.stack_factory import build_eval_memory_stack
+from memory.evaluation.run import run_memory_eval_job
+from memory.evaluation.stack_factory import build_eval_memory_stack
 
 
 @pytest.mark.asyncio
@@ -24,7 +24,7 @@ async def test_hitl_finalize_golden(tmp_path):
     memory, archive_db, ctx, _ = await build_eval_memory_stack(tmp_root=tmp_path)
     try:
         sample = load_memory_eval_dataset(
-            "data/memory_eval/golden/hitl_finalize.jsonl"
+            "var/data/memory_eval/golden/hitl_finalize.jsonl"
         )[0]
         row = await eval_hitl_finalize_row(memory, sample)
         assert row.passed, row.detail
@@ -34,7 +34,7 @@ async def test_hitl_finalize_golden(tmp_path):
 
 @pytest.mark.asyncio
 async def test_l4_merge_golden(tmp_path):
-    sample = load_memory_eval_dataset("data/memory_eval/golden/l4_merge.jsonl")[0]
+    sample = load_memory_eval_dataset("var/data/memory_eval/golden/l4_merge.jsonl")[0]
     sub = tmp_path / "l4_sub"
     memory, archive_db, _, _ = await build_eval_memory_stack(
         tmp_root=sub,
@@ -69,8 +69,8 @@ async def test_run_hitl_and_l4_datasets(tmp_path):
 
     try:
         for path in (
-            "data/memory_eval/golden/hitl_finalize.jsonl",
-            "data/memory_eval/golden/l4_merge.jsonl",
+            "var/data/memory_eval/golden/hitl_finalize.jsonl",
+            "var/data/memory_eval/golden/l4_merge.jsonl",
         ):
             result = await run_memory_eval(
                 memory=memory,
@@ -91,12 +91,12 @@ def test_user_snapshot_kv_parser():
 
 
 def test_langgraph_store_registry_inmemory():
-    from agent_platform.memory.adapters.hot_memory_langgraph_store_adapter import (
+    from memory.adapters.hot_memory_langgraph_store_adapter import (
         HotMemoryLangGraphStoreAdapter,
         build_langgraph_memory_store,
     )
-    from core.domain.context import RequestContext
-    from core.ports.memory import MemoryDelta
+    from contracts.domain.context import RequestContext
+    from contracts.ports.memory import MemoryDelta
 
     store = build_langgraph_memory_store({})
     hot = HotMemoryLangGraphStoreAdapter(store)
@@ -114,7 +114,7 @@ async def test_memory_eval_sample_smoke(tmp_path):
         result = await run_memory_eval(
             memory=memory,
             ctx=ctx,
-            dataset_path="data/memory_eval/golden/sample.jsonl",
+            dataset_path="var/data/memory_eval/golden/sample.jsonl",
             use_mock_only=True,
         )
         assert result["pass_rate"] > 0
@@ -126,7 +126,7 @@ async def test_memory_eval_sample_smoke(tmp_path):
 @pytest.mark.asyncio
 async def test_memory_eval_ci_smoke(tmp_path):
     result = await run_memory_eval_job(
-        dataset_path="data/memory_eval/golden/sample.jsonl",
+        dataset_path="var/data/memory_eval/golden/sample.jsonl",
         run_id="ci-smoke",
         data_dir=str(tmp_path),
         use_mock_only=True,
@@ -143,7 +143,7 @@ async def test_l1_extract_mock_vs_llm_flag(tmp_path):
         result = await run_memory_eval(
             memory=memory,
             ctx=ctx,
-            dataset_path="data/memory_eval/golden/sample.jsonl",
+            dataset_path="var/data/memory_eval/golden/sample.jsonl",
             use_mock_only=True,
         )
         l1 = [r for r in result["rows"] if r["kind"] == "l1_extract"]

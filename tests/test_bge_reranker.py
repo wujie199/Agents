@@ -9,11 +9,11 @@ if str(_REPO_ROOT) not in sys.path:
 
 import pytest
 
-from document.rag.components.rerank.local_bge import LocalBgeReranker, print_rerank_report
+from knowledge.rag.components.rerank.local_bge import LocalBgeReranker, print_rerank_report
 
 pytestmark = pytest.mark.skipif(
     not (__import__("pathlib").Path(__file__).resolve().parents[1]
-         / "document/rag/weights/bge-reranker-base/model.safetensors").is_file(),
+         / "knowledge/rag/weights/bge-reranker-base/model.safetensors").is_file(),
     reason="bge-reranker-base weights not found",
 )
 

@@ -1,14 +1,14 @@
 import pytest
-from document.rag.application.retrieval.router.classifier import QueryClassifier, QueryType, ClassificationResult
-from document.rag.application.retrieval.router.rules import RoutingRules, RetrievalPlan, BackendType
-from document.rag.application.retrieval.router.fusion import RRFFusion, WeightedFusion, CascadeFusion, FusionFactory
-from document.rag.application.indexing.chunker import create_chunker, parse_chunk_strategy
-from document.rag.application.chunking.chunker import SevenStepChunker
-from document.rag.application.indexing.embedder import Embedder
-from document.rag.application.retrieval.rewrite.hyde import HyDERewriter
-from document.rag.application.retrieval.rewrite.multi_query import MultiQueryExpander, QueryRewriterPipeline
-from core.ports.chunker import ChunkStrategy
-from core.domain.evidence import Evidence
+from knowledge.rag.application.retrieval.router.classifier import QueryClassifier, QueryType, ClassificationResult
+from knowledge.rag.application.retrieval.router.rules import RoutingRules, RetrievalPlan, BackendType
+from knowledge.rag.application.retrieval.router.fusion import RRFFusion, WeightedFusion, CascadeFusion, FusionFactory
+from knowledge.rag.application.indexing.chunker import create_chunker, parse_chunk_strategy
+from knowledge.rag.application.chunking.chunker import SevenStepChunker
+from knowledge.rag.application.indexing.embedder import Embedder
+from knowledge.rag.application.retrieval.rewrite.hyde import HyDERewriter
+from knowledge.rag.application.retrieval.rewrite.multi_query import MultiQueryExpander, QueryRewriterPipeline
+from contracts.ports.chunker import ChunkStrategy
+from contracts.domain.evidence import Evidence
 
 
 class TestQueryClassifier:

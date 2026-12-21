@@ -2,7 +2,7 @@
 
 import pytest
 
-from document.rag.components.embedding.local_bge import LocalBgeEmbedding
+from knowledge.rag.components.embedding.local_bge import LocalBgeEmbedding
 
 
 @pytest.fixture

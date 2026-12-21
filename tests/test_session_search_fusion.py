@@ -1,4 +1,4 @@
-from agent_platform.memory.adapters.session_search_fusion import rrf_merge_messages
+from memory.adapters.session_search_fusion import rrf_merge_messages
 
 
 def test_rrf_merge_messages_prefers_both_lists():

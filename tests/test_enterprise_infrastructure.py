@@ -1,15 +1,15 @@
 import pytest
 import asyncio
-from core.domain.context import RequestContext
-from agent_platform.storage.adapters.sqlite.relational_adapter import AsyncSQLiteRelationalAdapter
-from agent_platform.storage.adapters.graph.memory_graph_adapter import MemoryGraphAdapter
-from agent_platform.infrastructure.mcp.adapter import EnterpriseMCPAdapter
+from contracts.domain.context import RequestContext
+from infra.storage.adapters.sqlite.relational_adapter import AsyncSQLiteRelationalAdapter
+from infra.storage.adapters.graph.memory_graph_adapter import MemoryGraphAdapter
+from infra.infrastructure.mcp.adapter import EnterpriseMCPAdapter
 
 
 class TestAsyncSQLiteRelationalAdapter:
     @pytest.mark.asyncio
     async def test_insert_and_select(self):
-        adapter = AsyncSQLiteRelationalAdapter(db_path="data/test_archive.db")
+        adapter = AsyncSQLiteRelationalAdapter(db_path="var/data/test_archive.db")
         
         try:
             session_id = await adapter.insert("sessions", {
@@ -34,7 +34,7 @@ class TestAsyncSQLiteRelationalAdapter:
     
     @pytest.mark.asyncio
     async def test_health(self):
-        adapter = AsyncSQLiteRelationalAdapter(db_path="data/test_archive.db")
+        adapter = AsyncSQLiteRelationalAdapter(db_path="var/data/test_archive.db")
         
         try:
             health = await adapter.health()
@@ -113,7 +113,7 @@ class TestEnterpriseMCPAdapter:
 class TestProductionContext:
     @pytest.mark.asyncio
     async def test_build_production_context(self):
-        from core.composition.production_factory import build_production_context
+        from contracts.composition.production_factory import build_production_context
         
         request = RequestContext(
             tenant_id="tenant1",
@@ -144,7 +144,7 @@ class TestProductionContext:
             await ctx.extra["relational"].close()
     
     def test_use_context_ports(self):
-        from core.composition.production_factory import build_production_context
+        from contracts.composition.production_factory import build_production_context
         
         request = RequestContext(
             tenant_id="tenant1",
@@ -166,7 +166,7 @@ class TestProductionContext:
         assert batch_size > 0
     
     def test_build_development_context(self):
-        from core.composition.production_factory import build_development_context
+        from contracts.composition.production_factory import build_development_context
         
         request = RequestContext(
             tenant_id="tenant1",

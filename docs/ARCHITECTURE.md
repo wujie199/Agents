@@ -70,11 +70,11 @@ flowchart LR
 - **主路径（L7 节点里该写的）** — 业务步骤：解析文档、调 Router、并行写章、合并。  
 - **场务（Middleware / Callback）** — 日志、耗时、追踪、脱敏、鉴权、审计、指标、重试策略。  
 
-原则：**节点函数尽量短**；工程能力用包装器挂在节点和 LLM 链上（对齐现有 `middleware_log`、`callback_log`，迁到 `app/agents/middleware` 与 `observability/callbacks`）。
+原则：**节点函数尽量短**；工程能力用包装器挂在节点和 LLM 链上（对齐现有 `middleware_log`、`callback_log`，迁到 `agents/middleware` 与 `observability/callbacks`）。
 
 #### Middleware 体系（v2 已实现）
 
-位于 `app/agents/middleware/`，洋葱模型包裹图节点：
+位于 `agents/middleware/`，洋葱模型包裹图节点：
 
 | Middleware | 职责 | 文件 |
 |-----------|------|------|
@@ -90,11 +90,11 @@ flowchart LR
 
 | 特性 | 模块位置 | 状态 |
 |------|---------|------|
-| 证据融合 | `app/agents/roles/evidence_fusion.py` | 已接入 `chat_nodes.build_turn_messages` |
-| 冲突检测 | `app/agents/memory/conflict_detector.py` | 已接入 L1 写入流程（finalize + name_remember + confirm） |
-| 时间衰减 | `agent_platform/memory/adapters/time_decay.py` | 已接入 `memory_port_adapter` |
-| Middleware | `app/agents/middleware/` | 已接入 `graph_def` 图节点 |
-| DeepAgent 路由 | `app/runtime/adapters/deepagents/` | 已接入 REPL 主循环 |
+| 证据融合 | `agents/roles/evidence_fusion.py` | 已接入 `chat_nodes.build_turn_messages` |
+| 冲突检测 | `memory/application/conflict_detector.py` | 已接入 L1 写入流程（finalize + name_remember + confirm） |
+| 时间衰减 | `memory/adapters/adapters/time_decay.py` | 已接入 `memory_port_adapter` |
+| Middleware | `agents/middleware/` | 已接入 `graph_def` 图节点 |
+| DeepAgent 路由 | `orchestration/runtime/adapters/deepagents/` | 已接入 REPL 主循环 |
 
 ### 0.6 想快的时候：三种「并行」（详见 9.7 节）
 
@@ -412,7 +412,7 @@ L5 对上仍是五个 **Port 契约**（`ports/` 中各自 Protocol），**不**
 - Router：通常 `rag` + `models`（`router_llm`），不必 `mcp`
 - Worker：`rag` + `memory` + `tools` + `models`（`main_llm`）
 - Specialist：再加 `skills`、`mcp`
-- L7 节点只收 `RunContext` 或 `AgentRuntime`（内部持 ctx），**禁止** `from document.rag.adapters import ...`
+- L7 节点只收 `RunContext` 或 `AgentRuntime`（内部持 ctx），**禁止** `from knowledge.rag.adapters import ...`
 
 可选：`runtime/` 提供 `call_port(ctx, "rag", "retrieve", payload)` 动态分发，底层仍解析到已注入的 Port 实例。
 
@@ -561,7 +561,7 @@ ingest_document → build_outline → route_sections → [parallel] write_sectio
 **组合根（Composition Root）在 L8/L7 入口**
 
 - 进程启动或单次请求入口处：在 `composition/factory.py` 构造各 Port 实现与 `WorkflowRuntime`、`ModelRegistry` 门面，组装本场景的 `RunContext`。
-- L7 场景节点、L6 角色通过**构造函数注入**或 `contextvars` 中的 `RunContext` 获取 Port，禁止在节点内 `from document.rag.adapters import ...`。
+- L7 场景节点、L6 角色通过**构造函数注入**或 `contextvars` 中的 `RunContext` 获取 Port，禁止在节点内 `from knowledge.rag.adapters import ...`。
 
 **减少跨层往返（Chatty 调用）**
 

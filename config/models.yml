@@ -11,13 +11,17 @@ providers:
     base_url: https://dashscope.aliyuncs.com/compatible-mode/v1
   openai:
     base_url: https://api.openai.com/v1
+  glodon:
+    base_url: https://copilot.glodon.com/api/cvforce/aishop/v1
 
 instances:
   dashscope_chat:
     kind: llm
-    provider: dashscope
-    model_name: qwen3.6-flash
-    api_key: sk-d922c27b5c4b4ed284e30ae0ba70743f
+    provider: openai
+    model_name: Atmropfyz6hxe
+    # 密钥勿入库：本地用 .env 的 GLODON_API_KEY（见 .env.example）
+    api_key_env: GLODON_API_KEY
+    base_url: https://copilot.glodon.com/api/cvforce/aishop/v1
     timeout: 120
 
   ollama_chat:
@@ -57,9 +61,8 @@ roles:
   main_llm:
     instance: dashscope_chat
     context_window_tokens: 128000
-    fallback_chain:
-      - ollama_chat
-      - local_hf_chat
+    # 空链：避免 403/Ollama 空 model 时静默落到 Qwen3-0.6B（不支持 tool_calls）
+    fallback_chain: []
     resilience:
       max_retries: 2
       retry_on_status: [502, 503, 504]

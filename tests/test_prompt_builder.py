@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
-from core.domain.evidence import Evidence, EvidenceBundle, SourceType
+from contracts.domain.evidence import Evidence, EvidenceBundle, SourceType
 
-from app.agents.prompts.prompt_builder import filter_evidence_bundle, format_evidence_bundle
+from agents.prompts.prompt_builder import (
+    filter_evidence_bundle,
+    format_evidence_bundle,
+    format_web_search_evidence,
+)
 
 
 def _bundle() -> EvidenceBundle:
@@ -15,6 +19,29 @@ def _bundle() -> EvidenceBundle:
         ],
         empty=False,
     )
+
+
+def test_format_web_search_evidence():
+    text = format_web_search_evidence(
+        {
+            "ok": True,
+            "results": [
+                {
+                    "title": "秀山特产",
+                    "url": "https://example.com/a",
+                    "snippet": "秀山黑猪很有名",
+                }
+            ],
+        }
+    )
+    assert "【联网检索】" in text
+    assert "秀山黑猪" in text
+    assert "example.com" in text
+
+
+def test_format_web_search_evidence_empty_on_failure():
+    assert format_web_search_evidence({"ok": False, "error": "超时", "results": []}) == ""
+    assert format_web_search_evidence({"ok": True, "results": []}) == ""
 
 
 def test_filter_evidence_bundle_by_score():

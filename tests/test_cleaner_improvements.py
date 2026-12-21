@@ -2,11 +2,11 @@
 
 import unicodedata
 
-from document.rag.components.cleaner.base import (
+from knowledge.rag.components.cleaner.base import (
     UnicodeNormalizerCleaner,
     dedupe_header_footer_from_pages,
 )
-from core.ports.cleaner import DocumentType, CleaningLevel
+from contracts.ports.cleaner import DocumentType, CleaningLevel
 
 
 def test_unicode_normalizer_nfkc():

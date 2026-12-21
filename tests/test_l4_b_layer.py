@@ -3,22 +3,22 @@
 import pytest
 from pathlib import Path
 
-from core.domain.context import RequestContext
-from core.ports.memory import MemoryDelta
-from agent_platform.memory.adapters.cached_external_memory_adapter import (
+from contracts.domain.context import RequestContext
+from contracts.ports.memory import MemoryDelta
+from memory.adapters.cached_external_memory_adapter import (
     CachedExternalMemoryAdapter,
 )
-from agent_platform.memory.adapters.external_factory import build_external_memory
-from agent_platform.memory.adapters.file_external_memory_adapter import (
+from memory.adapters.external_factory import build_external_memory
+from memory.adapters.file_external_memory_adapter import (
     FileExternalMemoryAdapter,
 )
-from agent_platform.memory.adapters.hot_memory_file_adapter import HotMemoryFileAdapter
-from agent_platform.memory.adapters.memory_port_adapter import MemoryPortAdapter
-from agent_platform.memory.adapters.noop_external_adapter import (
+from memory.adapters.hot_memory_file_adapter import HotMemoryFileAdapter
+from memory.adapters.memory_port_adapter import MemoryPortAdapter
+from memory.adapters.noop_external_adapter import (
     NoOpExternalMemoryAdapter,
 )
-from agent_platform.infrastructure.privacy.adapter import PrivacyPortAdapter
-from agent_platform.storage.adapters.sqlite.relational_adapter import (
+from infra.infrastructure.privacy.adapter import PrivacyPortAdapter
+from infra.storage.adapters.sqlite.relational_adapter import (
     AsyncSQLiteRelationalAdapter,
 )
 

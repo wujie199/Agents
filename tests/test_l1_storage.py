@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from core.domain.context import RequestContext
-from core.ports.memory import MemoryDelta
+from contracts.domain.context import RequestContext
+from contracts.ports.memory import MemoryDelta
 
-from agent_platform.memory.adapters.hot_memory_file_adapter import HotMemoryFileAdapter
+from memory.adapters.hot_memory_file_adapter import HotMemoryFileAdapter
 
 
 def _ctx() -> RequestContext:
@@ -53,18 +53,18 @@ def test_pending_delta_dedupe_by_key(tmp_path):
 async def test_apply_memory_delta_rejects_bad_value(tmp_path):
     from datetime import datetime
 
-    from agent_platform.infrastructure.privacy.adapter import PrivacyPortAdapter
-    from agent_platform.infrastructure.skills.adapter import SimpleSkillAdapter
-    from agent_platform.memory.adapters.file_external_memory_adapter import (
+    from infra.infrastructure.privacy.adapter import PrivacyPortAdapter
+    from infra.infrastructure.skills.adapter import SimpleSkillAdapter
+    from memory.adapters.file_external_memory_adapter import (
         FileExternalMemoryAdapter,
     )
-    from agent_platform.memory.adapters.hot_memory_compressor_adapter import (
+    from memory.adapters.hot_memory_compressor_adapter import (
         TruncatingHotMemoryCompressorAdapter,
     )
-    from agent_platform.memory.adapters.memory_port_adapter import MemoryPortAdapter
-    from agent_platform.memory.adapters.skill_memory_adapter import SkillMemoryAdapter
-    from agent_platform.memory.adapters.summarizer_adapter import TruncatingSummarizerAdapter
-    from agent_platform.storage.adapters.sqlite.relational_adapter import (
+    from memory.adapters.memory_port_adapter import MemoryPortAdapter
+    from memory.adapters.skill_memory_adapter import SkillMemoryAdapter
+    from memory.adapters.summarizer_adapter import TruncatingSummarizerAdapter
+    from infra.storage.adapters.sqlite.relational_adapter import (
         AsyncSQLiteRelationalAdapter,
     )
 

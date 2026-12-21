@@ -7,20 +7,20 @@ import json
 
 import pytest
 
-from core.domain.context import RequestContext
-from core.ports.memory import TurnRecord
+from contracts.domain.context import RequestContext
+from contracts.ports.memory import TurnRecord
 
-from agent_platform.memory.adapters.hot_memory_file_adapter import HotMemoryFileAdapter
-from agent_platform.memory.adapters.l2_session_search import (
+from memory.adapters.hot_memory_file_adapter import HotMemoryFileAdapter
+from memory.adapters.l2_session_search import (
     apply_cron_downrank,
     build_bookends_narrative,
     dedupe_hits_by_lineage_async,
     parse_session_link,
     resolve_lineage_root_async,
 )
-from agent_platform.memory.adapters.memory_port_adapter import MemoryPortAdapter
-from agent_platform.memory.adapters.summarizer_adapter import TruncatingSummarizerAdapter
-from agent_platform.storage.adapters.sqlite.relational_adapter import (
+from memory.adapters.memory_port_adapter import MemoryPortAdapter
+from memory.adapters.summarizer_adapter import TruncatingSummarizerAdapter
+from infra.storage.adapters.sqlite.relational_adapter import (
     AsyncSQLiteRelationalAdapter,
 )
 

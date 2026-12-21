@@ -2,12 +2,12 @@
 
 from pathlib import Path
 
-from app.agents.orchestration.chat_config import (
+from orchestration.chat.chat_config import (
     load_chat_config,
     load_chat_yaml_document,
     load_observability_config,
 )
-from agent_platform.memory.adapters.config_loader import load_memory_config
+from memory.adapters.config_loader import load_memory_config
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CONFIG_DIR = str(REPO_ROOT / "config")
@@ -28,6 +28,12 @@ def test_load_chat_config_dev_profile():
     assert cfg.remember_require_hitl is False
     assert cfg.rag_min_score == 0.55
     assert cfg.max_history_turns == 6
+    assert cfg.enable_web_search is True
+    assert cfg.prefetch_web_search is True
+    assert cfg.web_search_policy == "on_weak"
+    assert cfg.web_search_prefetch_max_results == 5
+    assert cfg.rag_strong_min_score == 0.75
+    assert cfg.rag_relevance_require_all_terms is True
 
 
 def test_load_chat_config_production_profile():
@@ -46,6 +52,6 @@ def test_observability_qps_from_concurrency():
 def test_slim_memory_yml_defaults(monkeypatch):
     monkeypatch.delenv("MEMORY_CONFIG", raising=False)
     cfg = load_memory_config(f"{CONFIG_DIR}/memory.yml")
-    assert cfg.get("store_dir") == "data/memory_dev"
+    assert cfg.get("store_dir") == "var/data/memory_dev"
     assert cfg.get("enable_session_vector_index") is True
     assert cfg.get("retention_days") == 90

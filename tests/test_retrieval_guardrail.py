@@ -7,8 +7,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from app.agents.orchestration.chat_config import ChatAgentConfig
-from app.agents.roles.retrieval_router import (
+from orchestration.chat.chat_config import ChatAgentConfig
+from agents.roles.retrieval_router import (
     build_retrieval_plan_async,
     classify_intent_hard_rules,
     is_ambiguous_for_llm_router,
@@ -72,7 +72,7 @@ async def test_llm_guardrail_rejects_invalid_intent():
     async def _fake_llm(*_a, **_k):
         return "skill", 0.95
 
-    import app.agents.prompts.retrieval_llm as mod
+    import agents.prompts.retrieval_llm as mod
 
     orig = mod.classify_intent_llm
     mod.classify_intent_llm = AsyncMock(side_effect=_fake_llm)
@@ -93,7 +93,7 @@ async def test_llm_applied_only_when_ambiguous_and_valid():
     async def _fake_llm(*_a, **_k):
         return "knowledge", 0.88
 
-    import app.agents.prompts.retrieval_llm as mod
+    import agents.prompts.retrieval_llm as mod
 
     orig = mod.classify_intent_llm
     mod.classify_intent_llm = AsyncMock(side_effect=_fake_llm)

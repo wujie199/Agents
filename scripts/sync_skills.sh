@@ -3,4 +3,4 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SOURCE="${1:-$ROOT/skills/source}"
-python "$ROOT/document/query_memory.py" sync-skills --source-dir "$SOURCE" "${@:2}"
+python "$ROOT/memory/query_memory.py" sync-skills --source-dir "$SOURCE" "${@:2}"

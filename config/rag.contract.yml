@@ -1,5 +1,5 @@
 # Word 合同建库 profile — 增量覆盖 config/rag.yml（OCR + 七步 + legal/privacy 清洗）
-# 用法: python document/build_rag_index.py --profile contract contract.docx
+# 用法: python knowledge/build_rag_index.py --profile contract contract.docx
 
 enable_graph_index: false
 

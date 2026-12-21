@@ -11,8 +11,8 @@ Checkpointer **不**替代 L2；并行 Worker 使用独立 `thread_id`（如 `{s
 
 ## 实现
 
-- Port：`core/ports/checkpointer.py`
-- Adapter：`agent_platform/memory/adapters/relational_checkpointer_adapter.py`
+- Port：`contracts/ports/checkpointer.py`
+- Adapter：`memory/adapters/adapters/relational_checkpointer_adapter.py`
 - 表：`graph_checkpoints`（与 L2 共用 archive DB）
 
 ## 配置
@@ -22,7 +22,7 @@ Checkpointer **不**替代 L2；并行 Worker 使用独立 `thread_id`（如 `{s
 ## 代码接入
 
 ```python
-from app.agents.react_loop import run_agent_turn, end_agent_session
+from agents.react_loop import run_agent_turn, end_agent_session
 
 # RunContext 已含 turn_buffer / checkpointer（factory 注入）
 await run_agent_turn(ctx, "hello")  # 自动使用 ctx.turn_buffer
@@ -36,8 +36,8 @@ await end_agent_session(
 ## CLI
 
 ```bash
-python document/query_memory.py checkpoint-health
-python document/query_memory.py checkpoint-list --tenant tenant1 --limit 10
+python memory/query_memory.py checkpoint-health
+python memory/query_memory.py checkpoint-list --tenant tenant1 --limit 10
 ```
 
 HTTP：`GET /health` 的 `checks.checkpointer` 字段。

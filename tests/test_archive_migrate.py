@@ -1,12 +1,12 @@
 import pytest
 from datetime import datetime
 
-from core.ports.memory import TurnRecord
-from core.domain.context import RequestContext
-from agent_platform.memory.adapters.archive_migrate import migrate_sqlite_to_postgresql
-from agent_platform.memory.adapters.memory_port_adapter import MemoryPortAdapter
-from agent_platform.memory.adapters.hot_memory_file_adapter import HotMemoryFileAdapter
-from agent_platform.storage.adapters.sqlite.relational_adapter import (
+from contracts.ports.memory import TurnRecord
+from contracts.domain.context import RequestContext
+from memory.adapters.archive_migrate import migrate_sqlite_to_postgresql
+from memory.adapters.memory_port_adapter import MemoryPortAdapter
+from memory.adapters.hot_memory_file_adapter import HotMemoryFileAdapter
+from infra.storage.adapters.sqlite.relational_adapter import (
     AsyncSQLiteRelationalAdapter,
 )
 

@@ -1,9 +1,9 @@
 import pytest
 from pathlib import Path
 
-from core.ports.ingest import DocumentFormat
-from document.rag.config import RagPipelineConfig
-from document.rag.application.ingest_factory import detect_format, build_ingest_pipeline
+from contracts.ports.ingest import DocumentFormat
+from knowledge.rag.config import RagPipelineConfig
+from knowledge.rag.application.ingest_factory import detect_format, build_ingest_pipeline
 
 
 class TestIngestFactory:

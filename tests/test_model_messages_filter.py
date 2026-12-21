@@ -2,7 +2,7 @@
 
 import pytest
 
-from agent_platform.model.messages import (
+from infra.model.messages import (
     filter_dict_messages_for_llm,
     normalize_llm_input,
 )
@@ -64,7 +64,7 @@ async def test_multi_query_expand_uses_messages_format():
                 },
             )()
 
-    from document.rag.application.retrieval.rewrite.multi_query import MultiQueryExpander
+    from knowledge.rag.application.retrieval.rewrite.multi_query import MultiQueryExpander
 
     expander = MultiQueryExpander(llm_model=MockLLM(), num_queries=2)
     out = await expander.expand("清洁保养扫地机器人")
@@ -83,7 +83,7 @@ async def test_multi_query_expand_fallback_on_api_error():
         async def ainvoke(self, messages, **kwargs):
             raise RuntimeError("400 - messages too short")
 
-    from document.rag.application.retrieval.rewrite.multi_query import MultiQueryExpander
+    from knowledge.rag.application.retrieval.rewrite.multi_query import MultiQueryExpander
 
     expander = MultiQueryExpander(llm_model=BadLLM(), num_queries=2)
     out = await expander.expand("原始问题")
@@ -92,7 +92,7 @@ async def test_multi_query_expand_fallback_on_api_error():
 
 @pytest.mark.asyncio
 async def test_model_wrapper_coerces_string_prompt():
-    from agent_platform.model.registry import ModelRegistry, ModelWrapper
+    from infra.model.registry import ModelRegistry, ModelWrapper
 
     captured = {}
 

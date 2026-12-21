@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from agent_platform.memory.adapters.config_loader import load_memory_config
-from agent_platform.memory.adapters.memory_yaml import (
+from memory.adapters.config_loader import load_memory_config
+from memory.adapters.memory_yaml import (
     flatten_memory_yaml,
     load_memory_yaml_document,
 )
@@ -16,12 +16,12 @@ PROD_MEMORY = str(REPO_ROOT / "config" / "memory.production.example.yml")
 
 def test_flatten_sectioned_memory_yml():
     raw = {
-        "l1": {"store_dir": "data/x", "hot_memory_max_chars": 1000},
+        "l1": {"store_dir": "var/data/x", "hot_memory_max_chars": 1000},
         "archive": {"archive_backend": "sqlite"},
         "profiles": {"vector": {"enable_cold_archive": False}},
     }
     flat = flatten_memory_yaml(raw)
-    assert flat["store_dir"] == "data/x"
+    assert flat["store_dir"] == "var/data/x"
     assert flat["archive_backend"] == "sqlite"
     assert "profiles" not in flat
 
@@ -31,7 +31,7 @@ def test_memory_profile_vector(monkeypatch):
     cfg = load_memory_config("config/memory.yml")
     assert cfg.get("enable_session_vector_index") is True
     assert cfg.get("enable_cold_archive") is False
-    assert cfg.get("session_vector_dir") == "data/session_vectors_dev"
+    assert cfg.get("session_vector_dir") == "var/data/session_vectors_dev"
 
 
 def test_memory_yaml_l0_section():
@@ -61,11 +61,11 @@ def test_memory_production_merges_base(monkeypatch):
     monkeypatch.setenv("MEMORY_CONFIG", PROD_MEMORY)
     cfg = load_memory_config()
     assert cfg.get("hot_memory_max_chars") == 2200
-    assert cfg.get("store_dir") == "data/memory_prod"
+    assert cfg.get("store_dir") == "var/data/memory_prod"
 
 
 def test_legacy_memory_config_env_fallback(monkeypatch):
     monkeypatch.setenv("MEMORY_CONFIG", "config/memory.dev-vector.example.yml")
     cfg = load_memory_config()
-    assert cfg.get("session_vector_dir") == "data/session_vectors_dev"
+    assert cfg.get("session_vector_dir") == "var/data/session_vectors_dev"
     assert cfg.get("enable_cold_archive") is False

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.api.rate_limit import ChatRateLimitConfig, SlidingWindowRateLimiter
+from interfaces.api.rate_limit import ChatRateLimitConfig, SlidingWindowRateLimiter
 
 
 def test_rate_limiter_allows_under_limit():
@@ -43,7 +43,7 @@ def test_rate_limiter_disabled():
 def test_redis_rate_limiter_blocks():
     from unittest.mock import MagicMock
 
-    from app.api.rate_limit import RedisRateLimiter
+    from interfaces.api.rate_limit import RedisRateLimiter
 
     client = MagicMock()
     client.incr.side_effect = [1, 1, 2, 2, 3, 3]

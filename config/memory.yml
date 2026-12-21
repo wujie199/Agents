@@ -1,6 +1,6 @@
 # Memory — 默认值见 config_loader.DEFAULT_MEMORY_CONFIG；L0 压缩唯一配置源
 l1:
-  store_dir: data/memory_dev
+  store_dir: var/data/memory_dev
 
 l4:
   provider: none
@@ -17,7 +17,7 @@ profiles:
   vector:
     enable_cold_archive: false
     skill_auto_extract_draft: false
-    session_vector_dir: data/session_vectors_dev
+    session_vector_dir: var/data/session_vectors_dev
   cold:
     enable_session_vector_index: false
     enable_cold_archive: true

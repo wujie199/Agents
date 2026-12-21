@@ -1,7 +1,7 @@
 # 生产 Memory 增量 — export MEMORY_CONFIG=config/memory.production.example.yml
 l1:
   l1_store_backend: langgraph
-  store_dir: data/memory_prod
+  store_dir: var/data/memory_prod
 
 archive:
   archive_backend: postgresql

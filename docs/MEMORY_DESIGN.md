@@ -91,7 +91,7 @@
 
 ### 3.3 存储形态
 
-- 开发：`workspace/memory/{tenant_id}/MEMORY.md`、`USER_{user_id}.md`
+- 开发：`var/workspace/memory/{tenant_id}/MEMORY.md`、`USER_{user_id}.md`
 - 生产：LangGraph Store namespace `("memory", tenant_id, "global")` 与 `("memory", tenant_id, user_id)`
 
 ### 3.4 Token 预算
@@ -209,7 +209,7 @@ class ExternalMemoryProvider(Protocol):
 
 ## 7. LangGraph 组件映射
 
-**图拓扑（`app/workflows/chat/graph_def.py`）**
+**图拓扑（`orchestration/workflows/chat/graph_def.py`）**
 
 ```
 START → prepare → agent → compress(L0) → persist(L2) → END
@@ -222,7 +222,7 @@ START → prepare → agent → compress(L0) → persist(L2) → END
 | **compress** | L0 Zone 3 压缩（瞬态 `_l0_context_state`） | `maybe_compress_turn_context` |
 | **persist** | L2 `persist_turn` 真相源 | `persist_user_and_assistant` |
 
-**GraphState（`app/agents/memory/memory_graph_state.py`）**
+**GraphState（`memory/application/memory_graph_state.py`）**
 
 - 必填：`memory_snapshot_hash`, `evidences_summary`, `memory_summary`, `evidence_count`, `rag_empty`
 - 工作记忆：`retrieval_intent`, `pending_remember`, `pending_memory_delta`, `memory_path`（path_a | path_b）, `l0_applied`
@@ -327,7 +327,7 @@ class MemoryPort(Protocol):
 | 5 | L4 External Provider | ✅（可选启用） | `external_factory.py`, `l4_http` profile |
 | — | GraphState `pending_memory_delta` + finalize 闭环 | ✅ | `memory_graph_state.py`, `react_loop.end_agent_session` |
 | — | L1 nudge 周期性抽取 | ✅ | `l1_nudge.py` |
-| — | 记忆 golden eval | ✅ | `document/memory/evaluation/`, `scripts/memory_eval.py` |
+| — | 记忆 golden eval | ✅ | `memory/evaluation/`, `scripts/memory_eval.py` |
 
 **L1 存储后端**（`config/memory.yml` → `l1.l1_store_backend`）：
 

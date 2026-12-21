@@ -1,10 +1,12 @@
+from pathlib import Path
+
 import yaml
 from utils.path_tools import get_abs_path
-from document.rag.config.rag_yaml import load_rag_chroma_section
+from knowledge.rag.config.rag_yaml import load_rag_chroma_section
 
 
 def _load_yaml_file(config_path: str, *, encoding: str = "utf-8") -> dict:
-    path = get_abs_path(config_path)
+    path = Path(get_abs_path(config_path))
     if not path.is_file():
         return {}
     with path.open("r", encoding=encoding) as f:

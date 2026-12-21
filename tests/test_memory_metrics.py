@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from core.domain.context import RequestContext
-from core.composition.run_context import RunContext
+from contracts.domain.context import RequestContext
+from contracts.composition.run_context import RunContext
 
-from agent_platform.infrastructure.observability.adapter import (
+from infra.infrastructure.observability.adapter import (
     ObservabilityPortAdapter,
 )
 
-from app.agents.memory.memory_metrics import (
+from memory.application.memory_metrics import (
     get_memory_metric_stats,
     get_memory_metric_stats_from_obs,
     prometheus_text,

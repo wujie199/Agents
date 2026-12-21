@@ -7,11 +7,11 @@ import os
 
 import pytest
 
-from agent_platform.memory.adapters.l1_langgraph_store_registry import (
+from memory.adapters.l1_langgraph_store_registry import (
     get_postgres_memory_store,
     teardown_postgres_memory_store,
 )
-from agent_platform.memory.adapters.hot_memory_langgraph_store_adapter import (
+from memory.adapters.hot_memory_langgraph_store_adapter import (
     build_langgraph_memory_store,
 )
 
@@ -30,7 +30,7 @@ def test_inmemory_store_singleton_per_call():
 def test_postgres_store_setup_teardown():
     url = os.environ["DATABASE_URL"]
     teardown_postgres_memory_store()
-    from agent_platform.memory.adapters.l1_langgraph_store_registry import (
+    from memory.adapters.l1_langgraph_store_registry import (
         setup_postgres_memory_store,
     )
 

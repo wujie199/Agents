@@ -22,11 +22,11 @@ steps:
     tool: read_json_context_by_title
     args_template:
       title: "$inputs.title"
-      json_path: "data/json/read.json"
+      json_path: "var/data/json/read.json"
     on_failure: abort
   - action: save
     tool: save_result_2_json
     args_template:
       payload: "$outputs.read"
-      json_path: "data/json/save.json"
+      json_path: "var/data/json/save.json"
     on_failure: abort

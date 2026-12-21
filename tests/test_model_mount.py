@@ -2,7 +2,7 @@
 
 import pytest
 
-from document.model_mount import (
+from knowledge.model_mount import (
     is_external_volume_mounted,
     require_mounted_volume,
     unmounted_reminder,
@@ -33,7 +33,7 @@ def test_unmounted_reminder_mentions_no_download():
 
 def test_require_mounted_raises_when_volume_missing(monkeypatch):
     monkeypatch.setattr(
-        "document.model_mount.is_external_volume_mounted",
+        "knowledge.model_mount.is_external_volume_mounted",
         lambda _p: False,
     )
     with pytest.raises(FileNotFoundError, match="外置模型盘未就绪"):
@@ -46,7 +46,7 @@ def test_require_mounted_raises_when_volume_missing(monkeypatch):
 
 def test_warn_if_unmounted_returns_false(monkeypatch):
     monkeypatch.setattr(
-        "document.model_mount.is_external_volume_mounted",
+        "knowledge.model_mount.is_external_volume_mounted",
         lambda _p: False,
     )
     assert (

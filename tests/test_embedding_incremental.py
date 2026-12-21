@@ -7,15 +7,15 @@ from typing import Any, Dict, List, Optional
 
 import pytest
 
-from core.ports.chunker import Chunk
-from document.rag.application.embedding.collection import resolve_index_collection
-from document.rag.application.embedding.dlq import append_embedding_dlq
-from document.rag.application.embedding.fingerprint import chunk_embed_fingerprint
-from document.rag.application.indexing.embedder import Embedder
-from document.rag.application.indexing.index_manifest import IndexManifest
-from document.rag.application.indexing.service import IndexService
-from document.rag.components.embedding.mock import MockEmbeddingModel
-from document.rag.config import EmbeddingConfig, RagPipelineConfig
+from contracts.ports.chunker import Chunk
+from knowledge.rag.application.embedding.collection import resolve_index_collection
+from knowledge.rag.application.embedding.dlq import append_embedding_dlq
+from knowledge.rag.application.embedding.fingerprint import chunk_embed_fingerprint
+from knowledge.rag.application.indexing.embedder import Embedder
+from knowledge.rag.application.indexing.index_manifest import IndexManifest
+from knowledge.rag.application.indexing.service import IndexService
+from knowledge.rag.components.embedding.mock import MockEmbeddingModel
+from knowledge.rag.config import EmbeddingConfig, RagPipelineConfig
 
 
 class _CountingEmbedding:

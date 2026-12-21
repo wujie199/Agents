@@ -1,27 +1,27 @@
-"""document/ 缺陷修复回归测试。"""
+"""knowledge/ 缺陷修复回归测试。"""
 
 import asyncio
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-from core.domain.context import ACL, RequestContext
-from core.domain.evidence import Evidence, SourceType
-from document.rag.components.storage.bm25_local import LocalBm25Index
-from document.rag.application.indexing.service import IndexService
-from document.rag.application.retrieval.helpers import filter_evidences_by_acl
-from document.rag.application.retrieval.hybrid_pipeline import (
+from contracts.domain.context import ACL, RequestContext, acl_allow_all_docs
+from contracts.domain.evidence import Evidence, SourceType
+from knowledge.rag.components.storage.bm25_local import LocalBm25Index
+from knowledge.rag.application.indexing.service import IndexService
+from knowledge.rag.application.retrieval.helpers import filter_evidences_by_acl
+from knowledge.rag.application.retrieval.hybrid_pipeline import (
     filter_evidences_by_tags,
     hybrid_retrieve,
 )
-from document.rag.application.retrieval.tag_filter import (
+from knowledge.rag.application.retrieval.tag_filter import (
     chroma_safe_metadata,
     merge_tags_into_metadata,
     metadata_matches_tags,
     resolve_scenario_tags,
 )
-from document.rag.components.embedding.mock import MockEmbeddingModel
-from document.rag.config import RagPipelineConfig, RetrievalConfig
+from knowledge.rag.components.embedding.mock import MockEmbeddingModel
+from knowledge.rag.config import RagPipelineConfig, RetrievalConfig
 
 
 class _FailingVectorPort:
@@ -115,6 +115,43 @@ def test_filter_evidences_by_acl():
     assert [e.id for e in out] == ["1"]
 
 
+def test_filter_evidences_by_acl_empty_doc_ids_fail_closed():
+    evs = [
+        Evidence(
+            id="1",
+            content="a",
+            source_type=SourceType.VECTOR,
+            score=1.0,
+            metadata={"doc_id": "any"},
+        ),
+    ]
+    assert filter_evidences_by_acl(evs, ACL()) == []
+    assert filter_evidences_by_acl(evs, None) == []
+
+
+def test_filter_evidences_by_acl_allow_all_docs():
+    evs = [
+        Evidence(
+            id="1",
+            content="a",
+            source_type=SourceType.VECTOR,
+            score=1.0,
+            metadata={"doc_id": "x"},
+        ),
+        Evidence(
+            id="2",
+            content="b",
+            source_type=SourceType.VECTOR,
+            score=0.5,
+            metadata={},
+        ),
+    ]
+    out = filter_evidences_by_acl(
+        evs, ACL(allow_all_docs=True, allow_missing_doc_id=True)
+    )
+    assert [e.id for e in out] == ["1", "2"]
+
+
 @pytest.mark.asyncio
 async def test_hybrid_retrieve_respects_acl(tmp_path):
     cfg = RagPipelineConfig(
@@ -165,9 +202,9 @@ async def test_hybrid_retrieve_respects_acl(tmp_path):
 
 
 def test_build_one_document_plain_text_smoke(tmp_path):
-    from document.build_rag_index import build_one_document
-    from core.ports.index import IndexProfile
-    from document.rag.config import EmbeddingConfig, IngestConfig, MetadataConfig
+    from knowledge.build_rag_index import build_one_document
+    from contracts.ports.index import IndexProfile
+    from knowledge.rag.config import EmbeddingConfig, IngestConfig, MetadataConfig
 
     txt = tmp_path / "sample.txt"
     txt.write_text("离线建库 smoke test 内容。", encoding="utf-8")
@@ -298,6 +335,7 @@ async def test_hybrid_retrieve_filters_by_tags(tmp_path):
         session_id="s1",
         trace_id="tr1",
         channel="test",
+        acl=acl_allow_all_docs(),
     )
     bundle = await hybrid_retrieve(
         "test query",

@@ -2,14 +2,14 @@ import asyncio
 
 import pytest
 
-from core.domain.context import RequestContext
-from core.domain.evidence import SourceType
-from agent_platform.storage.adapters.chroma.vector_adapter import ChromaVectorAdapter
-from document.rag.facades.rag import RAGPortAdapter
-from document.rag.config import RagPipelineConfig
+from contracts.domain.context import RequestContext, acl_allow_all_docs
+from contracts.domain.evidence import SourceType
+from infra.storage.adapters.chroma.vector_adapter import ChromaVectorAdapter
+from knowledge.rag.facades.rag import RAGPortAdapter
+from knowledge.rag.config import RagPipelineConfig
 from dataclasses import replace
-from document.rag.components.embedding.mock import MockEmbeddingModel
-from document.rag.application.retrieval.router.router import RetrievalRouter
+from knowledge.rag.components.embedding.mock import MockEmbeddingModel
+from knowledge.rag.application.retrieval.router.router import RetrievalRouter
 
 
 class TestRouterDelegation:
@@ -28,7 +28,7 @@ class TestRouterDelegation:
             collection_name=config.collection_name,
             enable_cache=False,
         )
-        from document.rag.application.indexing.service import IndexService
+        from knowledge.rag.application.indexing.service import IndexService
 
         index = IndexService(vector_port=vector, embedding_model=embed, config=config)
         asyncio.run(
@@ -52,6 +52,7 @@ class TestRouterDelegation:
             session_id="s1",
             trace_id="tr1",
             channel="test",
+            acl=acl_allow_all_docs(),
         )
         bundle = asyncio.run(
             rag.route_and_retrieve(
@@ -92,8 +93,9 @@ class TestRouterDelegation:
             session_id="s1",
             trace_id="tr2",
             channel="test",
+            acl=acl_allow_all_docs(),
         )
-        from document.rag.application.indexing.service import IndexService
+        from knowledge.rag.application.indexing.service import IndexService
 
         index = IndexService(vector_port=vector, embedding_model=embed, config=config)
         asyncio.run(

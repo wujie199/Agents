@@ -2,19 +2,19 @@
 
 import pytest
 
-from document.ocr.load_ocr import (
+from knowledge.ocr.load_ocr import (
     FORMULA_MODEL_NAME,
     ensure_ocr_model_root,
     get_model_root,
     validate_model_dir,
 )
-from document.ocr.processor import (
+from knowledge.ocr.processor import (
     _document_ir_to_pdf_result,
     _region_ir_to_layout,
 )
-from document.rag.config import IngestConfig, RagPipelineConfig
-from document.rag.components.ingest.registry import build_ingest
-from document.rag.components.ingest.ocr_processor import OcrProcessorIngestAdapter
+from knowledge.rag.config import IngestConfig, RagPipelineConfig
+from knowledge.rag.components.ingest.registry import build_ingest
+from knowledge.rag.components.ingest.ocr_processor import OcrProcessorIngestAdapter
 
 
 def test_get_model_root_override(tmp_path):
@@ -94,7 +94,7 @@ def test_build_ingest_passes_ocr_model_root():
 
 def test_ensure_ocr_model_root_raises_when_unmounted(monkeypatch):
     monkeypatch.setattr(
-        "document.model_mount.is_external_volume_mounted",
+        "knowledge.model_mount.is_external_volume_mounted",
         lambda _p: False,
     )
     with pytest.raises(FileNotFoundError, match="外置模型盘未就绪"):

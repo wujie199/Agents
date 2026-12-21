@@ -5,14 +5,14 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
-from core.domain.context import RequestContext
-from core.composition.run_context import RunContext
+from contracts.domain.context import RequestContext
+from contracts.composition.run_context import RunContext
 
-from agent_platform.infrastructure.observability.adapter import (
+from infra.infrastructure.observability.adapter import (
     ObservabilityPortAdapter,
 )
 
-from app.agents.observability.react_events import process_react_stream_event
+from agents.observability.react_events import process_react_stream_event
 
 
 def _ctx() -> RunContext:
@@ -33,7 +33,7 @@ def test_process_tool_end_records_metrics_and_extra():
     ctx = _ctx()
     tool_starts = {"run-1": 100.0}
     with patch(
-        "app.agents.observability.react_events.time.perf_counter",
+        "agents.observability.react_events.time.perf_counter",
         return_value=100.05,
     ):
         result = process_react_stream_event(
@@ -55,7 +55,7 @@ def test_process_tool_error_marks_failure():
     ctx = _ctx()
     tool_starts = {"run-2": 10.0}
     with patch(
-        "app.agents.observability.react_events.time.perf_counter",
+        "agents.observability.react_events.time.perf_counter",
         return_value=10.02,
     ):
         process_react_stream_event(
@@ -80,7 +80,7 @@ def test_process_llm_end_records_duration():
     ctx = _ctx()
     llm_starts = {"llm-1": 1.0}
     with patch(
-        "app.agents.observability.react_events.time.perf_counter",
+        "agents.observability.react_events.time.perf_counter",
         return_value=1.25,
     ):
         process_react_stream_event(

@@ -10,19 +10,19 @@ from typing import Any
 import pytest
 import yaml
 
-from core.domain.context import RequestContext
-from core.ports.memory.provider import BaseMemoryProvider, MemorySnippet
+from contracts.domain.context import RequestContext
+from contracts.ports.memory.provider import BaseMemoryProvider, MemorySnippet
 
-from agent_platform.memory.adapters.memory_fence import strip_memory_fences
-from agent_platform.memory.adapters.memory_manager import MemoryManager
-from agent_platform.memory.adapters.memory_provider_factory import (
+from memory.adapters.memory_fence import strip_memory_fences
+from memory.adapters.memory_manager import MemoryManager
+from memory.adapters.memory_provider_factory import (
     build_external_memory_provider,
     resolve_l4_provider_name,
 )
-from agent_platform.memory.adapters.memory_providers.file_profile_provider import (
+from memory.adapters.memory_providers.file_profile_provider import (
     FileProfileProvider,
 )
-from agent_platform.memory.adapters.l1_memory_store import L1MemoryStore
+from memory.adapters.l1_memory_store import L1MemoryStore
 
 
 def _ctx(session: str = "s1", user: str = "u1") -> RequestContext:
@@ -131,7 +131,7 @@ async def test_file_profile_provider_prefetch(tmp_path):
     with open(profile_dir / "u1.yaml", "w", encoding="utf-8") as f:
         yaml.dump(profile, f, allow_unicode=True)
 
-    from agent_platform.memory.adapters.file_external_memory_adapter import (
+    from memory.adapters.file_external_memory_adapter import (
         FileExternalMemoryAdapter,
     )
 
@@ -177,7 +177,7 @@ def test_provider_factory_file(tmp_path):
 
 @pytest.mark.asyncio
 async def test_circuit_breaker_opens_after_failures():
-    from agent_platform.memory.adapters.memory_manager import _CircuitBreaker
+    from memory.adapters.memory_manager import _CircuitBreaker
 
     mgr = MemoryManager(
         external=SlowProvider(delay_s=0.05),

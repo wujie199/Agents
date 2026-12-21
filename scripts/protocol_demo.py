@@ -7,9 +7,9 @@ Python 的 Protocol 是通过鸭子类型实现的：
 """
 
 from typing import Protocol
-from core.ports.privacy import PrivacyPort
-from agent_platform.infrastructure.privacy.adapter import PrivacyPortAdapter
-from core.composition.factory import FakePrivacyPort
+from contracts.ports.privacy import PrivacyPort
+from infra.infrastructure.privacy.adapter import PrivacyPortAdapter
+from contracts.composition.factory import FakePrivacyPort
 
 
 def demo_protocol_check():

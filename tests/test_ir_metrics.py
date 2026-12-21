@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from document.rag.evaluation.ir_metrics import (
+from knowledge.rag.evaluation.ir_metrics import (
     aggregate_ir_metrics,
     compute_sample_ir_scores,
     contexts_match,
@@ -12,11 +12,11 @@ from document.rag.evaluation.ir_metrics import (
     ndcg_at_k,
     recall_at_k,
 )
-from document.rag.evaluation.pipeline import PipelineRow
+from knowledge.rag.evaluation.pipeline import PipelineRow
 
 
 def test_contexts_match_faq_with_cleaning_artifact():
-    from document.rag.evaluation.ir_metrics import contexts_match
+    from knowledge.rag.evaluation.ir_metrics import contexts_match
 
     ref = "1. 首次使用扫地机器人需要做什么\n拆除机身所有包装配件，充满电后建图。"
     ret = "1. 首次使用扫地机器人需要做什么\n拆除机身所有包装配件充满电后在空旷环境下启动建图"

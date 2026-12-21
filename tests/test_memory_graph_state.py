@@ -3,10 +3,10 @@
 
 from __future__ import annotations
 
-from core.composition.run_context import RunContext
-from core.domain.context import RequestContext
+from contracts.composition.run_context import RunContext
+from contracts.domain.context import RequestContext
 
-from app.agents.memory.memory_graph_state import (
+from memory.application.memory_graph_state import (
     append_pending_memory_delta,
     build_prepare_state_patch,
     clear_pending_memory_delta,
@@ -14,8 +14,8 @@ from app.agents.memory.memory_graph_state import (
     resolve_memory_path,
     working_memory_from_ctx,
 )
-from app.agents.orchestration.chat_config import ChatAgentConfig
-from core.ports.memory import MemoryDelta
+from orchestration.chat.chat_config import ChatAgentConfig
+from contracts.ports.memory import MemoryDelta
 
 
 def _ctx(**extra) -> RunContext:

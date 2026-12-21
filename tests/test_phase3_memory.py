@@ -8,26 +8,26 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 import yaml
 
-from core.domain.context import RequestContext
-from core.composition.run_context import RunContext
+from contracts.domain.context import RequestContext
+from contracts.composition.run_context import RunContext
 
-from app.agents.context_builder import is_skill_query
-from app.agents.memory.enterprise_memory import format_finalize_summary, refresh_l4_profile
-from app.agents.roles.retrieval_router import (
+from agents.context_builder import is_skill_query
+from memory.application.enterprise_memory import format_finalize_summary, refresh_l4_profile
+from agents.roles.retrieval_router import (
     build_retrieval_plan,
     classify_intent,
     should_use_direct_llm_for_intent,
 )
-from app.agents.orchestration.chat_config import ChatAgentConfig
-from agent_platform.memory.adapters.cached_external_memory_adapter import (
+from orchestration.chat.chat_config import ChatAgentConfig
+from memory.adapters.cached_external_memory_adapter import (
     CachedExternalMemoryAdapter,
 )
-from agent_platform.memory.adapters.http_external_memory_adapter import (
+from memory.adapters.http_external_memory_adapter import (
     HttpExternalMemoryAdapter,
 )
 
 
-from agent_platform.memory.adapters.config_loader import load_memory_config
+from memory.adapters.config_loader import load_memory_config
 
 
 def test_memory_profiles_defined_in_yml():
@@ -127,19 +127,19 @@ async def test_http_mock_profile_shape():
 
 @pytest.mark.asyncio
 async def test_finalize_session_returns_summary(tmp_path):
-    from agent_platform.infrastructure.privacy.adapter import PrivacyPortAdapter
-    from agent_platform.infrastructure.skills.adapter import SimpleSkillAdapter
-    from agent_platform.memory.adapters.file_external_memory_adapter import (
+    from infra.infrastructure.privacy.adapter import PrivacyPortAdapter
+    from infra.infrastructure.skills.adapter import SimpleSkillAdapter
+    from memory.adapters.file_external_memory_adapter import (
         FileExternalMemoryAdapter,
     )
-    from agent_platform.memory.adapters.hot_memory_compressor_adapter import (
+    from memory.adapters.hot_memory_compressor_adapter import (
         TruncatingHotMemoryCompressorAdapter,
     )
-    from agent_platform.memory.adapters.hot_memory_file_adapter import HotMemoryFileAdapter
-    from agent_platform.memory.adapters.memory_port_adapter import MemoryPortAdapter
-    from agent_platform.memory.adapters.skill_memory_adapter import SkillMemoryAdapter
-    from agent_platform.memory.adapters.summarizer_adapter import TruncatingSummarizerAdapter
-    from agent_platform.storage.adapters.sqlite.relational_adapter import (
+    from memory.adapters.hot_memory_file_adapter import HotMemoryFileAdapter
+    from memory.adapters.memory_port_adapter import MemoryPortAdapter
+    from memory.adapters.skill_memory_adapter import SkillMemoryAdapter
+    from memory.adapters.summarizer_adapter import TruncatingSummarizerAdapter
+    from infra.storage.adapters.sqlite.relational_adapter import (
         AsyncSQLiteRelationalAdapter,
     )
 

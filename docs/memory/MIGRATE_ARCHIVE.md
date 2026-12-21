@@ -15,26 +15,26 @@
 
 ```bash
 # 预览：只统计行数，不写 PG
-python document/query_memory.py migrate-archive \
+python memory/query_memory.py migrate-archive \
   --sqlite-path data/memory_cli.db \
   --dry-run
 
-# 执行迁移（默认源：config 中 archive_sqlite_path 或 data/memory_cli.db）
+# 执行迁移（默认源：config 中 archive_sqlite_path 或 var/data/memory_cli.db）
 export PGPASSWORD=your_secret
-python document/query_memory.py migrate-archive \
+python memory/query_memory.py migrate-archive \
   --sqlite-path data/session_archive.db
 
 # 只迁移某租户 / 用户
-python document/query_memory.py migrate-archive \
+python memory/query_memory.py migrate-archive \
   --sqlite-path data/session_archive.db \
   --tenant tenant1 --user user1
 
 # 迁移完成后补向量索引（需已 enable_session_vector_index 或 --vector）
-python document/query_memory.py --vector reindex \
+python memory/query_memory.py --vector reindex \
   --tenant tenant1 --user user1
 
 # 一键：迁移 + reindex
-python document/query_memory.py migrate-archive \
+python memory/query_memory.py migrate-archive \
   --sqlite-path data/session_archive.db \
   --reindex --vector
 ```
@@ -64,8 +64,8 @@ archive_backend: postgresql
 ## 验证
 
 ```bash
-python document/query_memory.py session-list --tenant tenant1 --user user1
-python document/query_memory.py session-search \
+python memory/query_memory.py session-list --tenant tenant1 --user user1
+python memory/query_memory.py session-search \
   --tenant tenant1 --user user1 --session <id> --query "关键词"
 ```
 

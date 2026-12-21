@@ -1,6 +1,12 @@
-# RAG 基座（profile 增量见 rag.faq.yml / rag.contract.yml；模型见 models.yml）
+# RAG 基座（profile 增量见 rag.faq.yml / rag.general.yml / rag.contract.yml；模型见 models.yml）
 
 collection_name: agent
+
+# 文档 ACL（检索侧 fail-closed；身份见 config/identity.yml）
+# empty doc_ids 且 allow_all_docs=false → 不可读；缺失 doc_id 的 chunk 默认拒绝
+acl:
+  empty_doc_ids_policy: deny
+  missing_doc_id_policy: deny
 
 # 图索引二期预留；faq/contract 与 production example 均为 false
 enable_graph_index: false
@@ -20,7 +26,7 @@ embedding:
   oom_halve_retry: true
   reject_zero_vectors: true
   write_max_retries: 3
-  dlq_path: data/rag_offline/embedding_dlq.jsonl
+  dlq_path: var/data/rag_offline/embedding_dlq.jsonl
   enable_chunk_incremental: true
   enable_embedding_cache_read: true
   incremental_on_reindex: true
@@ -29,7 +35,7 @@ embedding:
   versioned_collection: false
 
 chunk_pipeline:
-  parent_store_dir: data/rag_offline/parent_chunks
+  parent_store_dir: var/data/rag_offline/parent_chunks
 
 storage:
   chroma:
@@ -100,8 +106,12 @@ scenarios:
 
 ingest:
   ocr_fast: false
-  # false = 每页强制 Paddle OCR（验证用）；生产 FAQ 可改回 true 走 native 抽字
-  enable_pdf_routing: false
+  # PDF 默认按页分流（native/hybrid/scan）；native 策略见 native_mode
+  # layout_text_layer= native 也走 Layout+文本层；skip_layout=旧 native 抽字
+  native_mode: layout_text_layer
+  enable_text_layer: true
+  enable_structure: true
+  enable_native_fastpath: false
   pdf_dpi: 300
   pdf_threads: 1
   ocr_enable_mkldnn: false
@@ -157,5 +167,5 @@ eval:
     ks: [1, 3, 5]
     min_overlap_chars: 20
   output:
-    results_dir: data/rag_eval/results
+    results_dir: var/data/rag_eval/results
     preview_chars: 500

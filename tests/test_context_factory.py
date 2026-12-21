@@ -5,10 +5,10 @@ from __future__ import annotations
 import os
 from unittest.mock import patch
 
-from core.domain.context import RequestContext
+from contracts.domain.context import RequestContext
 
-from app.agents.context_factory import build_chat_run_context
-from core.composition.production_factory import build_cache_port
+from agents.context_factory import build_chat_run_context
+from contracts.composition.production_factory import build_cache_port
 
 
 def _request() -> RequestContext:
@@ -24,12 +24,12 @@ def _request() -> RequestContext:
 def test_build_chat_run_context_dev(monkeypatch):
     monkeypatch.setenv("RAG_LEGACY_DEFAULT", "false")
     with patch(
-        "app.agents.context_factory.build_development_context"
+        "agents.context_factory.build_development_context"
     ) as mock_dev:
-        from core.composition.run_context import RunContext
+        from contracts.composition.run_context import RunContext
 
         mock_dev.return_value = RunContext(request=_request(), extra={})
-        ctx = build_chat_run_context(_request(), profile="dev", data_dir="data")
+        ctx = build_chat_run_context(_request(), profile="dev", data_dir="var/data")
         mock_dev.assert_called_once()
         assert ctx.extra.get("rag_tenant_id") == "t"
         assert "rag_chroma_dir" in ctx.extra
@@ -37,17 +37,17 @@ def test_build_chat_run_context_dev(monkeypatch):
 
 def test_build_chat_run_context_production():
     with patch(
-        "app.agents.context_factory.build_production_context"
+        "agents.context_factory.build_production_context"
     ) as mock_prod:
-        from core.composition.run_context import RunContext
+        from contracts.composition.run_context import RunContext
 
         mock_prod.return_value = RunContext(request=_request(), extra={})
         ctx = build_chat_run_context(
-            _request(), profile="production", data_dir="data"
+            _request(), profile="production", data_dir="var/data"
         )
         mock_prod.assert_called_once()
         assert ctx.extra.get("rag_tenant_id") == "t"
-        assert ctx.extra.get("rag_chroma_dir") == "data/chroma"
+        assert ctx.extra.get("rag_chroma_dir") == "var/data/chroma"
 
 
 def test_build_cache_port_uses_redis_url(monkeypatch):

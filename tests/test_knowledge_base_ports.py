@@ -2,15 +2,15 @@ import asyncio
 
 import pytest
 
-from core.ports.index import IndexProfile, IndexResult
-from core.ports.ingest import IngestStatus
-from document.rag.facades.knowledge_base import KnowledgeBasePortAdapter
-from document.rag.config import RagPipelineConfig
+from contracts.ports.index import IndexProfile, IndexResult
+from contracts.ports.ingest import IngestStatus
+from knowledge.rag.facades.knowledge_base import KnowledgeBasePortAdapter
+from knowledge.rag.config import RagPipelineConfig
 from dataclasses import replace
-from document.rag.components.embedding.mock import MockEmbeddingModel
-from document.rag.application.indexing.service import IndexService
-from document.rag.components.ingest.plain_text import PlainTextIngestAdapter
-from agent_platform.storage.adapters.chroma.vector_adapter import ChromaVectorAdapter
+from knowledge.rag.components.embedding.mock import MockEmbeddingModel
+from knowledge.rag.application.indexing.service import IndexService
+from knowledge.rag.components.ingest.plain_text import PlainTextIngestAdapter
+from infra.storage.adapters.chroma.vector_adapter import ChromaVectorAdapter
 
 
 class TestIndexPort:

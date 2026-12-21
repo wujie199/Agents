@@ -7,13 +7,13 @@ from typing import List
 
 import pytest
 
-from document.rag.application.embedding.batch_encode import encode_batches
-from document.rag.application.embedding.encoder import EmbeddingEncoder
-from document.rag.application.embedding.normalizer import normalize_vector
-from document.rag.application.embedding.text_prep import prepare_texts
-from document.rag.application.indexing.embedder import Embedder
-from document.rag.config.embedding import EmbeddingConfig
-from core.ports.chunker import Chunk
+from knowledge.rag.application.embedding.batch_encode import encode_batches
+from knowledge.rag.application.embedding.encoder import EmbeddingEncoder
+from knowledge.rag.application.embedding.normalizer import normalize_vector
+from knowledge.rag.application.embedding.text_prep import prepare_texts
+from knowledge.rag.application.indexing.embedder import Embedder
+from knowledge.rag.config.embedding import EmbeddingConfig
+from contracts.ports.chunker import Chunk
 
 
 class _MockEmbedding:

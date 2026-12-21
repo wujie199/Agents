@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from app.agents.orchestration.chat_config import ChatAgentConfig
-from app.agents.context_builder import resolve_recall_scope
-from app.agents.roles.retrieval_router import (
+from orchestration.chat.chat_config import ChatAgentConfig
+from agents.context_builder import resolve_recall_scope
+from agents.roles.retrieval_router import (
     ROUTING_RULES_VERSION,
     build_retrieval_plan,
     classify_intent,

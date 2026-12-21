@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from core.domain.context import RequestContext
+from contracts.domain.context import RequestContext
 
-from app.agents.context_factory import resolve_rag_tenant_id
+from agents.context_factory import resolve_rag_tenant_id
 
 
 def test_resolve_rag_tenant_dev_aligns_memory_tenant(tmp_path):
@@ -31,15 +31,15 @@ def test_resolve_rag_tenant_dev_legacy_chroma_fallback(tmp_path, monkeypatch):
         trace_id="t",
         channel="test",
     )
-    offline = tmp_path / "data" / "rag_offline" / "chroma_dev"
+    offline = tmp_path / "var" / "data" / "rag_offline" / "chroma_dev"
     offline.mkdir(parents=True)
     (offline / "marker").write_text("x", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
-    assert resolve_rag_tenant_id(req, profile="dev", data_dir="data") == "default"
+    assert resolve_rag_tenant_id(req, profile="dev", data_dir="var/data") == "default"
 
 
 def test_resolve_rag_tenant_prefers_manifest_tenant_over_legacy(tmp_path, monkeypatch):
-    from document.rag.application.indexing.index_manifest import IndexManifest
+    from knowledge.rag.application.indexing.index_manifest import IndexManifest
 
     req = RequestContext(
         tenant_id="tenant1",
@@ -48,7 +48,7 @@ def test_resolve_rag_tenant_prefers_manifest_tenant_over_legacy(tmp_path, monkey
         trace_id="t",
         channel="test",
     )
-    rag_offline = tmp_path / "data" / "rag_offline"
+    rag_offline = tmp_path / "var" / "data" / "rag_offline"
     chroma = rag_offline / "chroma_dev"
     chroma.mkdir(parents=True)
     (chroma / "marker").write_text("x", encoding="utf-8")
@@ -62,7 +62,7 @@ def test_resolve_rag_tenant_prefers_manifest_tenant_over_legacy(tmp_path, monkey
         config_hash="hash1",
     )
     monkeypatch.chdir(tmp_path)
-    assert resolve_rag_tenant_id(req, profile="dev", data_dir="data") == "tenant1"
+    assert resolve_rag_tenant_id(req, profile="dev", data_dir="var/data") == "tenant1"
 
 
 def test_resolve_rag_tenant_production_memory():

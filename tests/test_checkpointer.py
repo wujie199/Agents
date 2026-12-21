@@ -1,14 +1,14 @@
 import pytest
 
-from core.domain.context import RequestContext
-from core.composition.run_context import RunContext
-from agent_platform.storage.adapters.sqlite.relational_adapter import (
+from contracts.domain.context import RequestContext
+from contracts.composition.run_context import RunContext
+from infra.storage.adapters.sqlite.relational_adapter import (
     AsyncSQLiteRelationalAdapter,
 )
-from agent_platform.memory.adapters.relational_checkpointer_adapter import (
+from memory.adapters.relational_checkpointer_adapter import (
     RelationalCheckpointerAdapter,
 )
-from app.agents.roles.react_loop import end_agent_session
+from agents.roles.react_loop import end_agent_session
 
 
 @pytest.mark.asyncio
@@ -80,7 +80,7 @@ async def test_end_agent_session_default_checkpoint_state(tmp_path):
         memory=_FakeMemory(),
         checkpointer=checkpointer,
     )
-    from app.agents.orchestration.chat_config import ChatAgentConfig
+    from orchestration.chat.chat_config import ChatAgentConfig
 
     await end_agent_session(
         ctx,

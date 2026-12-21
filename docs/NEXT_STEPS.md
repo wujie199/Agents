@@ -1,5 +1,9 @@
 # 后续实施计划
 
+> 目录已按分层整理：契约 `contracts/`、知识 `knowledge/`、平台 `infra/`、
+> 记忆 `memory/`、角色 `agents/`、编排 `orchestration/`（含 `chat/`、`workflows/`、`runtime/`）、
+> 入口 `interfaces/`、运行产物 `var/`。下文路径请按新顶层理解。
+
 ## 当前状态：基础能力层 100% 完成
 
 ```
@@ -53,8 +57,8 @@ Reviewer:
 
 | 组件 | 职责 | 文件 | 状态 |
 |------|------|------|------|
-| **Workflow** | 场景 DAG 定义 | workflows/report_generation/ | ❌ 未实现 |
-| **Runtime** | 执行引擎封装 | runtime/adapters/langgraph/ | ❌ 未实现 |
+| **Workflow** | 场景 DAG 定义 | orchestration/workflows/report_generation/ | ❌ 未实现 |
+| **Runtime** | 执行引擎封装 | orchestration/runtime/adapters/langgraph/ | ❌ 未实现 |
 
 **报告生成场景 DAG**：
 

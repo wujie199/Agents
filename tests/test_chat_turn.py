@@ -6,15 +6,15 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from core.domain.context import RequestContext
-from core.domain.evidence import Evidence, EvidenceBundle, SourceType
-from core.composition.run_context import RunContext
-from core.composition.factory import FakeModelPort
-from core.ports.memory import PromptMemorySnapshot, TurnRecord
+from contracts.domain.context import RequestContext
+from contracts.domain.evidence import Evidence, EvidenceBundle, SourceType
+from contracts.composition.run_context import RunContext
+from contracts.composition.factory import FakeModelPort
+from contracts.ports.memory import PromptMemorySnapshot, TurnRecord
 
-from app.agents.prompts.prompt_builder import build_chat_messages, format_evidence_bundle
-from app.agents.orchestration.chat_turn import run_chat_turn
-from app.agents.orchestration.chat_config import ChatAgentConfig
+from agents.prompts.prompt_builder import build_chat_messages, format_evidence_bundle
+from orchestration.chat.chat_turn import run_chat_turn
+from orchestration.chat.chat_config import ChatAgentConfig
 
 
 def test_format_evidence_bundle_empty():

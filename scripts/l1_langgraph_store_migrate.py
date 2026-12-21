@@ -11,9 +11,9 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from agent_platform.memory.adapters.config_loader import load_memory_config
-from agent_platform.memory.adapters.hot_memory_file_adapter import HotMemoryFileAdapter
-from agent_platform.memory.adapters.hot_memory_langgraph_store_adapter import (
+from memory.adapters.config_loader import load_memory_config
+from memory.adapters.hot_memory_file_adapter import HotMemoryFileAdapter
+from memory.adapters.hot_memory_langgraph_store_adapter import (
     HotMemoryLangGraphStoreAdapter,
     build_langgraph_memory_store,
 )
@@ -47,7 +47,7 @@ def migrate(store_dir: str, tenant_id: str | None = None) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Migrate L1 file store → LangGraph Store")
-    parser.add_argument("--store-dir", default="data/memory_dev")
+    parser.add_argument("--store-dir", default="var/data/memory_dev")
     parser.add_argument("--tenant", default=None)
     args = parser.parse_args()
     return migrate(args.store_dir, args.tenant)

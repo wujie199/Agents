@@ -20,8 +20,8 @@ if str(REPO_ROOT) not in sys.path:
 
 
 async def _run(args: argparse.Namespace) -> int:
-    from agent_platform.memory.adapters.config_loader import load_memory_config
-    from document.query_memory import _build_memory
+    from memory.adapters.config_loader import load_memory_config
+    from memory.query_memory import _build_memory
 
     cfg = load_memory_config(
         os.environ.get("MEMORY_CONFIG", "config/memory.yml")
@@ -67,7 +67,7 @@ def main() -> int:
     parser.add_argument("--user", default=None, help="可选：限定用户")
     parser.add_argument("--session", default=None, help="可选：限定 session")
     parser.add_argument("--batch-size", type=int, default=200)
-    parser.add_argument("--data-dir", type=Path, default=REPO_ROOT / "data")
+    parser.add_argument("--data-dir", type=Path, default=REPO_ROOT / "var/data")
     parser.add_argument("--config-dir", default="config")
     args = parser.parse_args()
     return asyncio.run(_run(args))

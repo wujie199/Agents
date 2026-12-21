@@ -9,23 +9,23 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from core.domain.context import RequestContext
-from core.domain.evidence import DegradedReason, Evidence, EvidenceBundle, SourceType
-from core.composition.run_context import RunContext
+from contracts.domain.context import RequestContext
+from contracts.domain.evidence import DegradedReason, Evidence, EvidenceBundle, SourceType
+from contracts.composition.run_context import RunContext
 
-from document.rag.evaluation.dataset import (
+from knowledge.rag.evaluation.dataset import (
     DatasetValidationError,
     EvalSample,
     load_eval_dataset,
 )
-from document.rag.evaluation.metrics import check_ragas_import, metric_names_for_mode
-from document.rag.evaluation.pipeline import (
+from knowledge.rag.evaluation.metrics import check_ragas_import, metric_names_for_mode
+from knowledge.rag.evaluation.pipeline import (
     PipelineRow,
     generate_answer,
     run_pipeline_sample,
 )
-from document.rag.evaluation.report import build_summary, render_report_md, write_run_reports
-from document.rag.evaluation.stack_factory import (
+from knowledge.rag.evaluation.report import build_summary, render_report_md, write_run_reports
+from knowledge.rag.evaluation.stack_factory import (
     build_eval_run_context,
     load_eval_config,
 )
@@ -123,7 +123,7 @@ async def test_run_pipeline_sample_full_mode():
         mode="full",
         eval_cfg=eval_cfg,
         profile="dev",
-        data_dir="data",
+        data_dir="var/data",
     )
     assert row.answer == "生成的回答"
     assert row.contexts == ["检索到的内容片段"]
@@ -157,7 +157,7 @@ async def test_run_pipeline_sample_retrieval_only():
         mode="retrieval_only",
         eval_cfg=eval_cfg,
         profile="dev",
-        data_dir="data",
+        data_dir="var/data",
     )
     assert row.answer == ""
     assert row.retrieval_empty is True
@@ -219,7 +219,7 @@ def test_build_eval_run_context_disables_cache():
         trace_id="t",
         channel="test",
     )
-    with patch("document.rag.evaluation.stack_factory.build_chat_run_context") as mock_build:
+    with patch("knowledge.rag.evaluation.stack_factory.build_chat_run_context") as mock_build:
         mock_rag = MagicMock()
         mock_rag._enable_cache = True
         mock_rag._router = MagicMock()
@@ -229,7 +229,7 @@ def test_build_eval_run_context_disables_cache():
             rag=mock_rag,
             extra={"data_dir": "data"},
         )
-        ctx = build_eval_run_context(request, profile="dev", data_dir="data")
+        ctx = build_eval_run_context(request, profile="dev", data_dir="var/data")
         assert mock_rag._enable_cache is False
         assert mock_rag._router._enable_cache is False
         assert ctx.extra.get("rag_tenant_id") is not None
@@ -271,7 +271,7 @@ def test_report_writers(tmp_path: Path):
 
 @pytest.mark.asyncio
 async def test_run_rag_eval_skip_ragas(tmp_path: Path, sample_jsonl: Path):
-    from document.rag.evaluation.run import run_rag_eval
+    from knowledge.rag.evaluation.run import run_rag_eval
 
     bundle = EvidenceBundle(
         evidences=[
@@ -318,8 +318,8 @@ async def test_run_rag_eval_skip_ragas(tmp_path: Path, sample_jsonl: Path):
         ir={"enabled": True, "ks": [1, 5], "min_overlap_chars": 8},
     )
 
-    with patch("document.rag.evaluation.run.build_eval_run_context", return_value=fake_ctx):
-        with patch("document.rag.evaluation.run.load_eval_config", return_value=eval_cfg):
+    with patch("knowledge.rag.evaluation.run.build_eval_run_context", return_value=fake_ctx):
+        with patch("knowledge.rag.evaluation.run.load_eval_config", return_value=eval_cfg):
             result = await run_rag_eval(
                 profile="dev",
                 dataset_path=str(sample_jsonl),
@@ -340,7 +340,7 @@ async def test_run_rag_eval_skip_ragas(tmp_path: Path, sample_jsonl: Path):
     reason="ragas not installed or langchain deps incompatible",
 )
 def test_build_ragas_metrics_when_installed():
-    from document.rag.evaluation.metrics import build_ragas_metrics
+    from knowledge.rag.evaluation.metrics import build_ragas_metrics
 
     cfg = load_eval_config("config")
     metrics = build_ragas_metrics(

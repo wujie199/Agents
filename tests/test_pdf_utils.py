@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from document.ocr.pdf_native import extract_native_pages
-from document.ocr.pdf_utils import pdf_to_images
+from knowledge.ocr.pdf_native import extract_native_pages
+from knowledge.ocr.pdf_utils import pdf_to_images
 
-PDF = Path(__file__).resolve().parents[2] / "data" / "test_docs" / "扫地机器人100问.pdf"
+PDF = Path(__file__).resolve().parents[2] / "var" / "data" / "test_docs" / "扫地机器人100问.pdf"
 
 
 @pytest.mark.skipif(not PDF.is_file(), reason="test PDF missing")

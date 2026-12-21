@@ -4,7 +4,7 @@
 
 | 路径 | 用途 |
 |------|------|
-| `data/external_profiles/{tenant}/{user}.yaml` | 实体别名 + 结构化 facts（file 后端） |
+| `var/data/external_profiles/{tenant}/{user}.yaml` | 实体别名 + 结构化 facts（file 后端） |
 
 ## YAML 格式
 
@@ -35,16 +35,16 @@ facts:
 ## CLI
 
 ```bash
-python document/query_memory.py resolve-entity --tenant tenant1 --user user1 --mention 张三
-python document/query_memory.py profile-facts --tenant tenant1 --user user1
-python document/query_memory.py profile-get --tenant tenant1 --user user1
-python document/query_memory.py profile-set --tenant tenant1 --user user1 \
+python memory/query_memory.py resolve-entity --tenant tenant1 --user user1 --mention 张三
+python memory/query_memory.py profile-facts --tenant tenant1 --user user1
+python memory/query_memory.py profile-get --tenant tenant1 --user user1
+python memory/query_memory.py profile-set --tenant tenant1 --user user1 \
   --facts '[{"key":"部门","value":"产品部","source":"ldap"}]'
-python document/query_memory.py profile-import --tenant tenant1 --user user1 --file path/to/profile.yaml
-python document/query_memory.py list-profile-users --tenant tenant1
-python document/query_memory.py finalize-session --tenant tenant1 --user user1 --session sess1
-python document/query_memory.py purge-tenant-l4 --tenant tenant1
-python document/query_memory.py purge-user --tenant tenant1 --user user1
+python memory/query_memory.py profile-import --tenant tenant1 --user user1 --file path/to/profile.yaml
+python memory/query_memory.py list-profile-users --tenant tenant1
+python memory/query_memory.py finalize-session --tenant tenant1 --user user1 --session sess1
+python memory/query_memory.py purge-tenant-l4 --tenant tenant1
+python memory/query_memory.py purge-user --tenant tenant1 --user user1
 ```
 
 ## 合规
@@ -73,7 +73,7 @@ HTTP 联调 mock：`MEMORY_PROFILE=l4_http`（见 `scripts/l4_http_mock_server.p
 
 ```yaml
 l4:
-  external_profiles_dir: data/external_profiles
+  external_profiles_dir: var/data/external_profiles
   external_profiles_backend: file   # file | http | noop
   external_profiles_http_url: null  # backend=http 时必填
   external_profiles_http_timeout: 10

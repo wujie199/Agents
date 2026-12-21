@@ -5,16 +5,16 @@ from __future__ import annotations
 
 import pytest
 
-from core.domain.context import RequestContext
-from core.composition.run_context import RunContext
-from core.composition.factory import FakeObservabilityPort
-from core.ports.observability import Layer
+from contracts.domain.context import RequestContext
+from contracts.composition.run_context import RunContext
+from contracts.composition.factory import FakeObservabilityPort
+from contracts.ports.observability import Layer
 
-from agent_platform.infrastructure.observability.adapter import (
+from infra.infrastructure.observability.adapter import (
     ObservabilityPortAdapter,
 )
 
-from app.agents.observability.instrument import record_span_metric, span_ctx
+from agents.observability.instrument import record_span_metric, span_ctx
 
 
 def _ctx(obs=None) -> RunContext:

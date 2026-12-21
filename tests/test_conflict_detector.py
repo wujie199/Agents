@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.agents.memory.conflict_detector import (
+from memory.application.conflict_detector import (
     ConflictRecord,
     ConflictStrategy,
     check_l1_write_conflicts,

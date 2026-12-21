@@ -5,26 +5,26 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from core.domain.context import RequestContext
-from core.domain.evidence import Evidence, EvidenceBundle, SourceType
-from core.composition.run_context import RunContext
-from core.composition.factory import FakeModelPort
-from core.ports.memory import PromptMemorySnapshot
+from contracts.domain.context import RequestContext
+from contracts.domain.evidence import Evidence, EvidenceBundle, SourceType
+from contracts.composition.run_context import RunContext
+from contracts.composition.factory import FakeModelPort
+from contracts.ports.memory import PromptMemorySnapshot
 
-from app.agents.orchestration.chat_config import ChatAgentConfig
-from app.agents.orchestration.chat_langgraph import (
+from orchestration.chat.chat_config import ChatAgentConfig
+from orchestration.chat.chat_langgraph import (
     create_chat_langgraph_session,
     run_chat_turn_langgraph,
 )
-from app.runtime.adapters.langgraph.checkpointer import get_chat_checkpointer
-from agent_platform.memory.adapters.context_compressor import (
+from orchestration.runtime.adapters.langgraph.checkpointer import get_chat_checkpointer
+from memory.adapters.context_compressor import (
     CompressorConfig,
     HermesContextCompressor,
 )
-from app.agents.memory.l0_context import get_l0_state
-from app.agents.roles.react_turn import dict_messages_to_lc
-from app.workflows.chat.graph_def import _compress_node, build_chat_langgraph_workflow
-from app.runtime.adapters.langgraph.engine import LangGraphRuntime
+from memory.application.l0_context import get_l0_state
+from agents.roles.react_turn import dict_messages_to_lc
+from orchestration.workflows.chat.graph_def import _compress_node, build_chat_langgraph_workflow
+from orchestration.runtime.adapters.langgraph.engine import LangGraphRuntime
 
 
 def _request() -> RequestContext:
@@ -203,7 +203,7 @@ async def test_langgraph_workflow_l0_compress_integration(monkeypatch):
         return dict_messages, 0, True, "h1", [], {}
 
     monkeypatch.setattr(
-        "app.workflows.chat.graph_def.build_turn_messages",
+        "orchestration.workflows.chat.graph_def.build_turn_messages",
         _long_turn_messages,
     )
     workflow = build_chat_langgraph_workflow(ctx, cfg)

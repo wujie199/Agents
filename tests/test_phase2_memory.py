@@ -7,14 +7,14 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from core.domain.context import RequestContext
-from core.composition.run_context import RunContext
+from contracts.domain.context import RequestContext
+from contracts.composition.run_context import RunContext
 
-from app.agents.memory.enterprise_memory import list_user_sessions_enriched
-from app.agents.memory.memory_metrics import record_turn_decision
+from memory.application.enterprise_memory import list_user_sessions_enriched
+from memory.application.memory_metrics import record_turn_decision
 
 
-from agent_platform.memory.adapters.config_loader import load_memory_config
+from memory.adapters.config_loader import load_memory_config
 
 
 def test_cold_profile_in_memory_yml(monkeypatch):
@@ -78,11 +78,11 @@ def test_record_turn_decision_stores_in_extra():
 
 
 def test_memory_health_reports_object_store_when_cold(tmp_path):
-    from agent_platform.memory.adapters.hot_memory_file_adapter import (
+    from memory.adapters.hot_memory_file_adapter import (
         HotMemoryFileAdapter,
     )
-    from agent_platform.memory.adapters.memory_port_adapter import MemoryPortAdapter
-    from agent_platform.memory.adapters.session_cold_archive_service import (
+    from memory.adapters.memory_port_adapter import MemoryPortAdapter
+    from memory.adapters.session_cold_archive_service import (
         SessionColdArchiveService,
     )
 

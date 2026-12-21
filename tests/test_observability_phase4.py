@@ -11,20 +11,20 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from agent_platform.infrastructure.observability.adapter import ObservabilityPortAdapter
-from app.agents.middleware.audit import AuditMiddleware
-from app.agents.middleware.error_classifier import (
+from infra.infrastructure.observability.adapter import ObservabilityPortAdapter
+from agents.middleware.audit import AuditMiddleware
+from agents.middleware.error_classifier import (
     ErrorClassifierMiddleware,
     classify_exception,
 )
-from app.agents.middleware.policy import PolicyMiddleware
-from app.agents.middleware.rate_limit_backend import (
+from agents.middleware.policy import PolicyMiddleware
+from agents.middleware.rate_limit_backend import (
     InMemoryQpsBackend,
     RedisQpsBackend,
     create_qps_backend,
 )
-from core.composition.run_context import RunContext
-from core.domain.context import RequestContext
+from contracts.composition.run_context import RunContext
+from contracts.domain.context import RequestContext
 
 
 class _RunCtx:

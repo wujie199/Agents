@@ -24,30 +24,30 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from core.domain.context import RequestContext
-from app.agents.context_factory import build_chat_run_context
-from app.agents.memory.memory_bootstrap import bootstrap_memory_runtime
-from app.agents.orchestration.chat_config import load_chat_config
-from app.agents.orchestration.chat_service import (
+from contracts.domain.context import RequestContext
+from agents.context_factory import build_chat_run_context
+from memory.application.memory_bootstrap import bootstrap_memory_runtime
+from orchestration.chat.chat_config import load_chat_config
+from orchestration.chat.chat_service import (
     ChatSessionHandle,
     stream_chat_turn_events,
 )
-from app.agents.orchestration.chat_langgraph import create_chat_langgraph_session_async
-from app.agents.memory.memory_runtime_debug import (
+from orchestration.chat.chat_langgraph import create_chat_langgraph_session_async
+from memory.application.memory_runtime_debug import (
     debug_log_path,
     set_memory_runtime_debug,
     set_memory_runtime_verbose,
     resolve_memory_trace,
 )
-from app.agents.debug.debug_trace import (
+from agents.debug.debug_trace import (
     agent_debug,
     agent_debug_log_path,
     set_debug_console,
     set_debug_quiet,
 )
-from app.agents.roles.react_loop import end_agent_session
-from app.agents.memory.memory_views import list_pending_l1_deltas
-from app.agents.memory.enterprise_memory import confirm_pending_l1
+from agents.roles.react_loop import end_agent_session
+from memory.application.memory_views import list_pending_l1_deltas
+from memory.application.enterprise_memory import confirm_pending_l1
 
 
 def _clear_ndjson_logs():
@@ -348,7 +348,7 @@ async def perf_benchmark(
             await confirm_pending_l1(session_handle.run_ctx)
     await end_agent_session(session_handle.run_ctx, chat_cfg=chat_cfg)
 
-    from app.runtime.adapters.langgraph.checkpointer import teardown_postgres_checkpointer
+    from orchestration.runtime.adapters.langgraph.checkpointer import teardown_postgres_checkpointer
     await teardown_postgres_checkpointer()
 
 
@@ -358,7 +358,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--tenant", default="tenant1")
     parser.add_argument("--user", default="user1")
     parser.add_argument("--session", default="perf-bench")
-    parser.add_argument("--data-dir", type=Path, default=REPO_ROOT / "data")
+    parser.add_argument("--data-dir", type=Path, default=REPO_ROOT / "var/data")
     parser.add_argument("--config-dir", default="config")
     parser.add_argument("--no-rag", action="store_true")
     parser.add_argument("--engine", choices=("langgraph", "direct"), default="langgraph")

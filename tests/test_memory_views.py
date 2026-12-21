@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
-from core.domain.context import RequestContext
-from core.composition.run_context import RunContext
+from contracts.domain.context import RequestContext
+from contracts.composition.run_context import RunContext
 
-from app.agents.memory.memory_views import list_pending_l1_deltas
+from memory.application.memory_views import list_pending_l1_deltas
 
 
 def _ctx(memory: MagicMock) -> RunContext:

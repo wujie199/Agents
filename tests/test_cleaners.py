@@ -1,7 +1,7 @@
 import pytest
-from core.ports.cleaner import DocumentType, CleaningLevel
-from document.rag.components.cleaner.composite import CompositeCleaner, CleanerAdapter
-from document.rag.components.cleaner.base import (
+from contracts.ports.cleaner import DocumentType, CleaningLevel
+from knowledge.rag.components.cleaner.composite import CompositeCleaner, CleanerAdapter
+from knowledge.rag.components.cleaner.base import (
     WhitespaceCleaner,
     SpecialCharCleaner,
     HtmlCleaner,
@@ -10,7 +10,7 @@ from document.rag.components.cleaner.base import (
     NoiseCleaner,
     LengthFilterCleaner,
 )
-from document.rag.components.cleaner.factory import (
+from knowledge.rag.components.cleaner.factory import (
     build_default_cleaner,
     build_html_cleaner,
     build_legal_cleaner,
@@ -80,7 +80,7 @@ class TestBaseCleaners:
 class TestDomainCleaners:
     
     def test_legal_document_cleaner(self):
-        from document.rag.components.cleaner.domain import LegalDocumentCleaner
+        from knowledge.rag.components.cleaner.domain import LegalDocumentCleaner
         cleaner = LegalDocumentCleaner()
         text = "第一条 本法适用区域。第二条 以下情形除外。"
         result = cleaner.clean(text)
@@ -88,14 +88,14 @@ class TestDomainCleaners:
         assert "第二条" in result
     
     def test_technical_doc_cleaner(self):
-        from document.rag.components.cleaner.domain import TechnicalDocCleaner
+        from knowledge.rag.components.cleaner.domain import TechnicalDocCleaner
         cleaner = TechnicalDocCleaner()
         text = "```python\nprint('hello')\n```\nå¸¸é MAX_VALUE = 100"
         result = cleaner.clean(text)
         assert "MAX_VALUE" in result
     
     def test_medical_doc_cleaner(self):
-        from document.rag.components.cleaner.domain import MedicalDocCleaner
+        from knowledge.rag.components.cleaner.domain import MedicalDocCleaner
         cleaner = MedicalDocCleaner()
         text = "门诊号：ABC123\n患者姓名：张三\n年龄：45岁"
         result = cleaner.clean(text)
@@ -257,3 +257,15 @@ class TestCleaningLevels:
         standard_result = cleaner.clean(text, level=CleaningLevel.STANDARD)
         
         assert "\u200b" not in aggressive_result
+
+
+def test_special_char_preserves_faq_punctuation_and_markdown():
+    """preserve_punctuation 必须保留 FAQ 题号所需的 . ? * 和中文？。"""
+    cleaner = SpecialCharCleaner(preserve_chinese=True, preserve_punctuation=True)
+    text = "1. **首次使用扫地机器人需要做什么？**\n- 拆除包装后建图。"
+    result = cleaner.clean(text)
+    assert "1." in result
+    assert "**" in result
+    assert "？" in result
+    assert "。" in result
+    assert "\x00" not in result

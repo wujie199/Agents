@@ -1,16 +1,16 @@
 """P0-P2：PDF 路由、IR 后处理、document_ir 分块测试。"""
 
-from document.ocr.ir_postprocess import (
+from knowledge.ocr.ir_postprocess import (
     filter_dropped_regions,
     merge_cross_page_tables,
     postprocess_document_ir,
 )
-from document.ocr.labels import DROP_LABELS
-from document.ocr.reading_order import sort_boxes_reading_order
-from document.ocr.pdf_classifier import PdfPageRoute, _classify_page_signals, PdfRouteConfig
-from document.rag.application.chunking.ir_to_structure import units_from_document_ir
-from document.rag.application.chunking.step1_structure import run_step1_structure
-from document.rag.config.chunk_pipeline import ChunkPipelineConfig
+from knowledge.ocr.labels import DROP_LABELS
+from knowledge.ocr.reading_order import sort_boxes_reading_order
+from knowledge.ocr.pdf_classifier import PdfPageRoute, _classify_page_signals, PdfRouteConfig
+from knowledge.rag.application.chunking.ir_to_structure import units_from_document_ir
+from knowledge.rag.application.chunking.step1_structure import run_step1_structure
+from knowledge.rag.config.chunk_pipeline import ChunkPipelineConfig
 
 
 def test_classify_native_page():

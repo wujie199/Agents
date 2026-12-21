@@ -1,7 +1,7 @@
 """RAG / 模型配置环境变量覆盖。"""
 
-from agent_platform.model.registry import ModelRegistry
-from document.rag.config import load_rag_pipeline_config
+from infra.model.registry import ModelRegistry
+from knowledge.rag.config import load_rag_pipeline_config
 
 
 def test_rag_env_overrides(monkeypatch, tmp_path):

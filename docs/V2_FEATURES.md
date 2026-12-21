@@ -8,7 +8,7 @@ v2 在 v1 记忆 + RAG 基础上新增 5 个核心特性，形成完整的「检
 
 ## 1. 证据融合（Evidence Fusion）
 
-**模块**：`app/agents/roles/evidence_fusion.py`
+**模块**：`agents/roles/evidence_fusion.py`
 
 当检索意图为 `recall_and_knowledge` 时，session_search（回忆）和 RAG（知识库）并行返回结果，由 `fuse_evidence()` 统一融合：
 
@@ -27,7 +27,7 @@ fusion_rag_weight: 0.4
 
 ## 2. 冲突检测（Conflict Detector）
 
-**模块**：`app/agents/memory/conflict_detector.py`
+**模块**：`memory/application/conflict_detector.py`
 
 L1 记忆写入前检测新旧值冲突，支持三种策略：
 
@@ -52,7 +52,7 @@ l1_auto_write_confidence_min: 0.9
 
 ## 3. 时间衰减（Time Decay）
 
-**模块**：`agent_platform/memory/adapters/time_decay.py`
+**模块**：`memory/adapters/adapters/time_decay.py`
 
 公式：`decay_factor = 0.5 ^ (days_since / half_life)`
 
@@ -72,7 +72,7 @@ time_decay_half_life_days: 90
 
 ## 4. Middleware 洋葱模型
 
-**模块**：`app/agents/middleware/`
+**模块**：`agents/middleware/`
 
 洋葱模型包裹图节点（prepare → agent → persist），执行顺序：
 
@@ -90,13 +90,13 @@ Tracing.on_enter → Policy.on_enter → Logging.on_enter → Privacy.on_enter
 | PrivacyMiddleware | PII 检测日志 + `mask_pii()` 脱敏 |
 | AuditMiddleware | 关键字段 SHA-256 hash 审计 |
 
-**接入方式**：`app/workflows/chat/graph_def.py` 的 `build_chat_langgraph_workflow` 中自动包装。
+**接入方式**：`orchestration/workflows/chat/graph_def.py` 的 `build_chat_langgraph_workflow` 中自动包装。
 
 ---
 
 ## 5. DeepAgent 路由门控
 
-**模块**：`app/runtime/adapters/deepagents/`
+**模块**：`orchestration/runtime/adapters/deepagents/`
 
 复杂任务走外层 DeepAgent 规划 harness（任务分解 + 子Agent 调度），简单问题直连内层图。
 

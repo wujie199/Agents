@@ -1,11 +1,11 @@
 """索引 MD5 清单与 doc_id 生成。"""
 
-from document.rag.application.indexing.index_manifest import (
+from knowledge.rag.application.indexing.index_manifest import (
     IndexManifest,
     doc_id_from_file_md5,
     file_md5_hex,
 )
-from document.rag.config import RagPipelineConfig, compute_index_config_hash
+from knowledge.rag.config import RagPipelineConfig, compute_index_config_hash
 
 
 def test_file_md5_stable(tmp_path):

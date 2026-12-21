@@ -4,10 +4,10 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from core.ports.cleaner import CleaningLevel
-from core.ports.index import IndexProfile, IndexResult
-from core.ports.ingest import DocumentFormat, IngestResult, IngestStatus
-from document.rag.facades.knowledge_base import KnowledgeBasePortAdapter
+from contracts.ports.cleaner import CleaningLevel
+from contracts.ports.index import IndexProfile, IndexResult
+from contracts.ports.ingest import DocumentFormat, IngestResult, IngestStatus
+from knowledge.rag.facades.knowledge_base import KnowledgeBasePortAdapter
 
 
 @pytest.mark.asyncio

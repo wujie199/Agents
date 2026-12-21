@@ -3,9 +3,9 @@
 import pytest
 from unittest.mock import AsyncMock, MagicMock
 
-from app.agents.orchestration.chat_nodes import persist_user_and_assistant
-from core.composition.run_context import RunContext
-from core.domain.context import RequestContext
+from orchestration.chat.chat_nodes import persist_user_and_assistant
+from contracts.composition.run_context import RunContext
+from contracts.domain.context import RequestContext
 
 
 @pytest.mark.asyncio

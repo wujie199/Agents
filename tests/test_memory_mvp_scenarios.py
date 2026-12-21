@@ -7,11 +7,11 @@ from pathlib import Path
 import pytest
 import yaml
 
-from agent_platform.memory.adapters.config_loader import load_memory_config
-from app.agents.orchestration.chat_config import ChatAgentConfig
-from app.agents.context_builder import resolve_recall_scope
-from app.agents.memory.name_remember import parse_name_from_intro
-from app.agents.roles.retrieval_router import build_retrieval_plan, classify_intent
+from memory.adapters.config_loader import load_memory_config
+from orchestration.chat.chat_config import ChatAgentConfig
+from agents.context_builder import resolve_recall_scope
+from memory.application.name_remember import parse_name_from_intro
+from agents.roles.retrieval_router import build_retrieval_plan, classify_intent
 
 
 FIXTURE = Path(__file__).parent / "fixtures" / "memory_scenarios.yml"

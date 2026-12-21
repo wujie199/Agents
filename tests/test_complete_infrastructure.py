@@ -1,12 +1,12 @@
 import pytest
 import asyncio
-from core.domain.context import RequestContext
-from agent_platform.model.registry import ModelRegistry
-from document.rag.facades.rag import RAGPortAdapter
-from document.rag.config import RagPipelineConfig
-from agent_platform.tools.adapters.tool_port_adapter import ToolPortAdapter
-from agent_platform.memory.adapters.memory_port_adapter import MemoryPortAdapter
-from agent_platform.storage.adapters.chroma.vector_adapter import ChromaVectorAdapter
+from contracts.domain.context import RequestContext
+from infra.model.registry import ModelRegistry
+from knowledge.rag.facades.rag import RAGPortAdapter
+from knowledge.rag.config import RagPipelineConfig
+from infra.tools.adapters.tool_port_adapter import ToolPortAdapter
+from memory.adapters.memory_port_adapter import MemoryPortAdapter
+from infra.storage.adapters.chroma.vector_adapter import ChromaVectorAdapter
 
 
 class TestModelRegistry:
@@ -54,7 +54,7 @@ class TestModelRegistry:
 
 class TestRAGPortAdapter:
     def test_init(self):
-        vector_port = ChromaVectorAdapter(persist_directory="data/test_chroma")
+        vector_port = ChromaVectorAdapter(persist_directory="var/data/test_chroma")
         config = RagPipelineConfig()
         rag = RAGPortAdapter(
             vector_port=vector_port,
@@ -66,7 +66,7 @@ class TestRAGPortAdapter:
     
     @pytest.mark.asyncio
     async def test_health(self):
-        vector_port = ChromaVectorAdapter(persist_directory="data/test_chroma")
+        vector_port = ChromaVectorAdapter(persist_directory="var/data/test_chroma")
         config = RagPipelineConfig()
         rag = RAGPortAdapter(
             vector_port=vector_port,
@@ -96,11 +96,11 @@ class TestToolPortAdapter:
 
 class TestMemoryPortAdapter:
     def test_init(self):
-        memory = MemoryPortAdapter(store_dir="data/test_memory")
+        memory = MemoryPortAdapter(store_dir="var/data/test_memory")
         assert memory is not None
     
     def test_compose_prompt_snapshot(self):
-        memory = MemoryPortAdapter(store_dir="data/test_memory")
+        memory = MemoryPortAdapter(store_dir="var/data/test_memory")
         
         request = RequestContext(
             tenant_id="tenant1",
@@ -117,7 +117,7 @@ class TestMemoryPortAdapter:
         assert snapshot.frozen is True
     
     def test_health(self):
-        memory = MemoryPortAdapter(store_dir="data/test_memory")
+        memory = MemoryPortAdapter(store_dir="var/data/test_memory")
         health = memory.health()
         assert health["status"] == "healthy"
 
@@ -125,7 +125,7 @@ class TestMemoryPortAdapter:
 class TestFullContext:
     @pytest.mark.asyncio
     async def test_build_production_context(self):
-        from core.composition.production_factory import build_production_context
+        from contracts.composition.production_factory import build_production_context
         
         request = RequestContext(
             tenant_id="tenant1",
@@ -152,7 +152,7 @@ class TestFullContext:
             await ctx.extra["relational"].close()
     
     def test_build_development_context(self):
-        from core.composition.production_factory import build_development_context
+        from contracts.composition.production_factory import build_development_context
         
         request = RequestContext(
             tenant_id="tenant1",

@@ -18,9 +18,9 @@ if str(REPO) not in sys.path:
 async def main() -> int:
     os.environ.setdefault("REDIS_URL", "redis://localhost:6379/0")
 
-    from core.domain.context import RequestContext
-    from app.agents.context_factory import build_chat_run_context
-    from core.ports.memory import TurnRecord
+    from contracts.domain.context import RequestContext
+    from agents.context_factory import build_chat_run_context
+    from contracts.ports.memory import TurnRecord
 
     session = f"redis_verify_{uuid.uuid4().hex[:8]}"
     req = RequestContext(
@@ -30,7 +30,7 @@ async def main() -> int:
         trace_id="verify",
         channel="script",
     )
-    ctx = build_chat_run_context(req, profile="dev", data_dir="data")
+    ctx = build_chat_run_context(req, profile="dev", data_dir="var/data")
     memory = ctx.require_memory()
     cache = (ctx.extra or {}).get("cache")
     adapter = type(cache).__name__ if cache else "none"

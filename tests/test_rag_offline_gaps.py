@@ -7,14 +7,14 @@ from pathlib import Path
 
 import pytest
 
-from core.domain.context import RequestContext
-from core.domain.evidence import Evidence, SourceType
-from document.rag.application.chunking.parent_store import ParentChunkStore
-from document.rag.application.embedding.collection import effective_collection_name
-from document.rag.application.indexing.index_manifest import IndexManifest
-from document.rag.application.retrieval.hybrid_pipeline import hybrid_retrieve
-from document.rag.components.storage.embedding_file_cache import EmbeddingFileCacheAdapter
-from document.rag.config import EmbeddingConfig, RagPipelineConfig
+from contracts.domain.context import RequestContext
+from contracts.domain.evidence import Evidence, SourceType
+from knowledge.rag.application.chunking.parent_store import ParentChunkStore
+from knowledge.rag.application.embedding.collection import effective_collection_name
+from knowledge.rag.application.indexing.index_manifest import IndexManifest
+from knowledge.rag.application.retrieval.hybrid_pipeline import hybrid_retrieve
+from knowledge.rag.components.storage.embedding_file_cache import EmbeddingFileCacheAdapter
+from knowledge.rag.config import EmbeddingConfig, RagPipelineConfig
 
 
 def test_effective_collection_name_versioned():
@@ -99,7 +99,7 @@ async def test_hybrid_retrieve_expands_parent_context(tmp_path):
     cfg = RagPipelineConfig(
         collection_name="test_coll",
         retrieval=__import__(
-            "document.rag.config.retrieval", fromlist=["RetrievalConfig"]
+            "knowledge.rag.config.retrieval", fromlist=["RetrievalConfig"]
         ).RetrievalConfig(
             enable_hybrid=False,
             enable_vector_search=True,
@@ -120,7 +120,7 @@ async def test_hybrid_retrieve_expands_parent_context(tmp_path):
     )
 
     with patch(
-        "document.rag.application.retrieval.hybrid_pipeline._collect_hybrid_hits",
+        "knowledge.rag.application.retrieval.hybrid_pipeline._collect_hybrid_hits",
         new=AsyncMock(return_value=[child_ev]),
     ):
         ctx = RequestContext(

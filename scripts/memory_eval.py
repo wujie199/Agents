@@ -13,9 +13,9 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from document.memory.evaluation.run import run_memory_eval_job
+from memory.evaluation.run import run_memory_eval_job
 
-_GOLDEN_DIR = REPO_ROOT / "data" / "memory_eval" / "golden"
+_GOLDEN_DIR = REPO_ROOT / "var" / "data" / "memory_eval" / "golden"
 
 
 def _resolve_dataset_path(ds: str) -> Path:
@@ -36,7 +36,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Memory golden evaluation")
     parser.add_argument(
         "--dataset",
-        default="data/memory_eval/golden/enterprise.jsonl",
+        default="var/data/memory_eval/golden/enterprise.jsonl",
     )
     parser.add_argument(
         "--datasets",
@@ -45,7 +45,7 @@ def main() -> int:
     )
     parser.add_argument("--run-id", default="memory-eval")
     parser.add_argument("--sample-limit", type=int, default=0)
-    parser.add_argument("--data-dir", default="data")
+    parser.add_argument("--data-dir", default="var/data")
     parser.add_argument(
         "--use-llm",
         action="store_true",

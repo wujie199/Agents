@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Web observability panel tests."""
 
-from app.web.observability_panel import format_observability_markdown
+from interfaces.web.observability_panel import format_observability_markdown
 
 
 def test_format_observability_markdown_full():

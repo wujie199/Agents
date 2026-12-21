@@ -29,5 +29,5 @@ steps:
     tool: read_json_context_by_title
     args_template:
       title: "$inputs.section_title"
-      json_path: "data/json/read.json"
+      json_path: "var/data/json/read.json"
     on_failure: abort

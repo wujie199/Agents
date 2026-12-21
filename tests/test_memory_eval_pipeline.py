@@ -9,9 +9,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from document.memory.evaluation.dataset import load_memory_eval_dataset
-from document.memory.evaluation.metrics import keyword_recall, kv_match_score
-from document.memory.evaluation.pipeline import (
+from memory.evaluation.dataset import load_memory_eval_dataset
+from memory.evaluation.metrics import keyword_recall, kv_match_score
+from memory.evaluation.pipeline import (
     eval_l1_extract_row,
     eval_session_search_row,
 )
@@ -28,7 +28,7 @@ def test_kv_match_score():
 
 
 def test_load_golden_sample():
-    path = Path("data/memory_eval/golden/sample.jsonl")
+    path = Path("var/data/memory_eval/golden/sample.jsonl")
     samples = load_memory_eval_dataset(path)
     assert len(samples) >= 2
     kinds = {s.kind for s in samples}
@@ -39,7 +39,7 @@ def test_load_golden_sample():
 @pytest.mark.asyncio
 async def test_eval_session_search_row():
     sample = load_memory_eval_dataset(
-        "data/memory_eval/golden/sample.jsonl"
+        "var/data/memory_eval/golden/sample.jsonl"
     )[0]
     memory = MagicMock()
     memory.ensure_session = AsyncMock()
@@ -54,12 +54,12 @@ async def test_eval_session_search_row():
 
 @pytest.mark.asyncio
 async def test_eval_l1_extract_row_mock():
-    from core.composition.run_context import RunContext
-    from core.domain.context import RequestContext
-    from app.agents.orchestration.chat_config import ChatAgentConfig
-    from document.memory.evaluation.pipeline import run_memory_eval
+    from contracts.composition.run_context import RunContext
+    from contracts.domain.context import RequestContext
+    from orchestration.chat.chat_config import ChatAgentConfig
+    from memory.evaluation.pipeline import run_memory_eval
 
-    sample_path = "data/memory_eval/golden/sample.jsonl"
+    sample_path = "var/data/memory_eval/golden/sample.jsonl"
     ctx = RunContext(
         request=RequestContext(
             tenant_id="t1",

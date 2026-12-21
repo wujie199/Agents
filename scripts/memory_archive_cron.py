@@ -16,7 +16,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from document.query_memory import _memory_from_args  # noqa: E402
+from memory.query_memory import _memory_from_args  # noqa: E402
 
 
 async def main(args: argparse.Namespace) -> int:
@@ -41,9 +41,9 @@ async def main(args: argparse.Namespace) -> int:
         print(f"purged expired rows/sessions: {count}")
 
     if args.checkpoint_purge:
-        from agent_platform.memory.adapters.archive_factory import build_archive_db
-        from agent_platform.memory.adapters.config_loader import load_memory_config
-        from agent_platform.memory.adapters.relational_checkpointer_adapter import (
+        from memory.adapters.archive_factory import build_archive_db
+        from memory.adapters.config_loader import load_memory_config
+        from memory.adapters.relational_checkpointer_adapter import (
             RelationalCheckpointerAdapter,
         )
 
@@ -84,7 +84,7 @@ async def main(args: argparse.Namespace) -> int:
 
 def _parse() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="L2 archive cron job")
-    p.add_argument("--data-dir", type=Path, default=REPO_ROOT / "data")
+    p.add_argument("--data-dir", type=Path, default=REPO_ROOT / "var/data")
     p.add_argument("--config-dir", default="config")
     p.add_argument("--days", type=int, default=90)
     p.add_argument("--pg", action="store_true")

@@ -11,15 +11,15 @@ import pytest
 fastapi = pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app.api.chat_server import create_app
-from app.agents.orchestration.chat_turn import ChatTurnResult
+from interfaces.api.chat_server import create_app
+from orchestration.chat.chat_turn import ChatTurnResult
 
 
 @pytest.fixture
 def client():
     with patch.dict(os.environ, {}, clear=False):
         os.environ.pop("CHAT_API_KEY", None)
-        app = create_app(config_dir="config", data_dir="data")
+        app = create_app(config_dir="config", data_dir="var/data")
         with TestClient(app) as c:
             yield c
 
@@ -40,7 +40,7 @@ def test_chat_turn_and_end(client):
     )
 
     with patch(
-        "app.api.chat_server.execute_chat_turn",
+        "interfaces.api.chat_server.execute_chat_turn",
         new=AsyncMock(return_value=mock_result),
     ):
         r = client.post(
@@ -59,7 +59,7 @@ def test_chat_turn_and_end(client):
     assert body["session_id"] == "api1"
 
     with patch(
-        "app.api.chat_server.end_agent_session",
+        "interfaces.api.chat_server.end_agent_session",
         new=AsyncMock(),
     ):
         r2 = client.post(
@@ -90,7 +90,7 @@ def test_chat_turn_stream(client):
         )
 
     with patch(
-        "app.api.chat_server.stream_chat_turn_events",
+        "interfaces.api.chat_server.stream_chat_turn_events",
         new=_fake_stream,
     ):
         with client.stream(
@@ -112,10 +112,10 @@ def test_chat_turn_stream(client):
 def test_api_key_required_when_configured(client):
     mock_result = ChatTurnResult(assistant_text="x")
     with patch.dict(os.environ, {"CHAT_API_KEY": "secret"}):
-        app = create_app(config_dir="config", data_dir="data")
+        app = create_app(config_dir="config", data_dir="var/data")
         with TestClient(app) as authed_client:
             with patch(
-                "app.api.chat_server.execute_chat_turn",
+                "interfaces.api.chat_server.execute_chat_turn",
                 new=AsyncMock(return_value=mock_result),
             ):
                 denied = authed_client.post(
@@ -145,14 +145,14 @@ def test_api_key_required_when_configured(client):
 def test_rate_limit_returns_429(client):
     mock_result = ChatTurnResult(assistant_text="x")
     with patch(
-        "app.api.chat_server.create_chat_rate_limiter"
+        "interfaces.api.chat_server.create_chat_rate_limiter"
     ) as mock_cls:
         inst = mock_cls.return_value
         inst.check.return_value = (False, "too many")
-        app = create_app(config_dir="config", data_dir="data")
+        app = create_app(config_dir="config", data_dir="var/data")
         with TestClient(app) as limited:
             with patch(
-                "app.api.chat_server.execute_chat_turn",
+                "interfaces.api.chat_server.execute_chat_turn",
                 new=AsyncMock(return_value=mock_result),
             ):
                 r = limited.post(

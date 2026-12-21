@@ -6,12 +6,12 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from core.domain.context import RequestContext
-from core.composition.run_context import RunContext
+from contracts.domain.context import RequestContext
+from contracts.composition.run_context import RunContext
 
-from app.agents.orchestration.chat_config import ChatAgentConfig
-from app.agents.memory.name_remember import auto_remember_name_intro, parse_name_from_intro
-from app.agents.roles.retrieval_router import classify_intent
+from orchestration.chat.chat_config import ChatAgentConfig
+from memory.application.name_remember import auto_remember_name_intro, parse_name_from_intro
+from agents.roles.retrieval_router import classify_intent
 
 
 def _ctx() -> RunContext:
@@ -33,6 +33,8 @@ def _ctx() -> RunContext:
         ("叫武杰", "武杰"),
         ("我叫李明", "李明"),
         ("我的名字是张三", "张三"),
+        ("我的名字叫张三", "张三"),
+        ("名字叫李四", "李四"),
         ("我是王芳", "王芳"),
         ("你好", None),
         ("我是程序员", None),
@@ -56,6 +58,17 @@ async def test_auto_remember_name_intro_pending():
 
 
 @pytest.mark.asyncio
+async def test_auto_remember_name_called_variant():
+    ctx = _ctx()
+    cfg = ChatAgentConfig(remember_require_hitl=True)
+    out = await auto_remember_name_intro(
+        ctx, "我的名字叫张三", cfg, intent="profile"
+    )
+    assert out == "姓名=张三"
+    ctx.memory.update_prompt_memory.assert_awaited_once()
+
+
+@pytest.mark.asyncio
 async def test_auto_remember_skips_non_profile_intent():
     ctx = _ctx()
     cfg = ChatAgentConfig()
@@ -69,3 +82,4 @@ async def test_auto_remember_skips_non_profile_intent():
 def test_scenario_name_intro_intent():
     cfg = ChatAgentConfig()
     assert classify_intent("叫武杰", cfg) == "profile"
+    assert classify_intent("我的名字叫张三", cfg) == "profile"

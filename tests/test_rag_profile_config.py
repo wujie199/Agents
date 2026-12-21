@@ -4,13 +4,13 @@ from pathlib import Path
 
 import pytest
 
-from document.rag.config import (
+from knowledge.rag.config import (
     detect_rag_profile_for_path,
     load_rag_pipeline_config,
     resolve_rag_pipeline_config_path,
 )
-from document.rag.config.rag_yaml import deep_merge_rag_config, load_rag_yaml_document
-from document.rag.components.cleaner.factory import build_cleaner_from_rag_config
+from knowledge.rag.config.rag_yaml import deep_merge_rag_config, load_rag_yaml_document
+from knowledge.rag.components.cleaner.factory import build_cleaner_from_rag_config
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CONFIG_DIR = str(REPO_ROOT / "config")
@@ -56,9 +56,27 @@ def test_resolve_profile_paths():
 
 
 def test_detect_rag_profile_for_path():
-    assert detect_rag_profile_for_path("manual.pdf") == "faq"
+    assert detect_rag_profile_for_path("扫地机器人100问.pdf") == "faq"
+    assert detect_rag_profile_for_path("产品常见问题.pdf") == "faq"
+    assert detect_rag_profile_for_path("道路施工图设计说明.pdf") == "general"
+    assert detect_rag_profile_for_path("manual.pdf") == "general"
     assert detect_rag_profile_for_path("lease.docx") == "contract"
-    assert detect_rag_profile_for_path("notes.txt") == "faq"
+    assert detect_rag_profile_for_path("购销合同.pdf") == "contract"
+    assert detect_rag_profile_for_path("notes.txt") == "general"
+
+
+def test_load_general_profile_config():
+    path = resolve_rag_pipeline_config_path(CONFIG_DIR, profile="general")
+    assert path.endswith("rag.general.yml")
+    cfg = load_rag_pipeline_config(config_path=path, config_dir=CONFIG_DIR)
+    assert cfg.chunk_pipeline.domain == "general"
+    assert cfg.chunk_pipeline.preserve_faq_pairs is True
+    assert cfg.chunk_pipeline.target_max <= 380
+    assert cfg.chunk_pipeline.max_table_rows <= 10
+    assert cfg.chunk_pipeline.max_table_chars <= 900
+    assert cfg.chunk_pipeline.prefer_html_tables is False
+    assert cfg.chunk_pipeline.contextual_prefix_max_chars <= 100
+    assert cfg.rewrite.two_stage.enabled is False
 
 
 def test_load_faq_profile_config():
@@ -70,7 +88,9 @@ def test_load_faq_profile_config():
     assert cfg.enable_graph_index is False
     assert cfg.ingest.mode == "ocr_only"
     assert cfg.ingest.word_to_pdf is True
-    assert cfg.ingest.enable_pdf_routing is True
+    assert cfg.ingest.enable_text_layer is True
+    assert cfg.ingest.enable_structure is True
+    assert cfg.ingest.native_mode == "layout_text_layer"
     assert cfg.enable_chunk_dedupe is False
     assert cfg.ingest.enable_header_footer_dedup is True
     assert cfg.retrieval.enable_router is False
@@ -91,7 +111,8 @@ def test_load_contract_profile_config():
     assert cfg.ingest.mode == "ocr_only"
     assert cfg.ingest.word_to_pdf is True
     assert cfg.enable_chunk_dedupe is False
-    assert cfg.ingest.enable_pdf_routing is True
+    assert cfg.ingest.enable_text_layer is True
+    assert cfg.ingest.native_mode == "layout_text_layer"
     assert cfg.retrieval.hybrid_weights == [0.5, 0.5]
     assert cfg.retrieval.enable_router is False
     assert cfg.metadata.rules

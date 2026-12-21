@@ -8,17 +8,17 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from agent_platform.infrastructure.observability.adapter import (
+from infra.infrastructure.observability.adapter import (
     ObservabilityPortAdapter,
 )
-from agent_platform.infrastructure.observability.otel_adapter import (
+from infra.infrastructure.observability.otel_adapter import (
     OtelObservabilityAdapter,
     build_observability_port,
     try_create_otel_adapter,
 )
-from core.domain.context import RequestContext
-from core.composition.run_context import RunContext
-from core.ports.observability import Layer
+from contracts.domain.context import RequestContext
+from contracts.composition.run_context import RunContext
+from contracts.ports.observability import Layer
 
 
 def test_build_observability_port_no_endpoint():
@@ -41,7 +41,7 @@ def test_build_observability_port_endpoint_without_packages():
 
 def test_otel_adapter_fail_open_on_missing_packages():
     with patch(
-        "agent_platform.infrastructure.observability.otel_adapter._load_otel_modules",
+        "infra.infrastructure.observability.otel_adapter._load_otel_modules",
         return_value=False,
     ):
         adapter = OtelObservabilityAdapter(
@@ -71,7 +71,7 @@ def test_try_create_otel_adapter_with_mock_otel():
     fake_otel["trace"].get_tracer.return_value = mock_tracer
 
     with patch(
-        "agent_platform.infrastructure.observability.otel_adapter._load_otel_modules",
+        "infra.infrastructure.observability.otel_adapter._load_otel_modules",
         return_value=fake_otel,
     ):
         adapter = try_create_otel_adapter(
@@ -107,7 +107,7 @@ def test_otel_adapter_records_metrics_in_memory():
     fake_otel["trace"].get_tracer.return_value = mock_tracer
 
     with patch(
-        "agent_platform.infrastructure.observability.otel_adapter._load_otel_modules",
+        "infra.infrastructure.observability.otel_adapter._load_otel_modules",
         return_value=fake_otel,
     ):
         adapter = try_create_otel_adapter("svc", "http://localhost:4318/v1/traces")

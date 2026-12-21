@@ -22,12 +22,12 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from agent_platform.memory.adapters.config_loader import load_memory_config
-from agent_platform.memory.adapters.external_factory import build_external_memory
-from agent_platform.memory.adapters.file_external_memory_adapter import (
+from memory.adapters.config_loader import load_memory_config
+from memory.adapters.external_factory import build_external_memory
+from memory.adapters.file_external_memory_adapter import (
     FileExternalMemoryAdapter,
 )
-from agent_platform.memory.adapters.http_external_memory_adapter import (
+from memory.adapters.http_external_memory_adapter import (
     HttpExternalMemoryAdapter,
 )
 
@@ -80,7 +80,7 @@ async def main(args: argparse.Namespace) -> int:
         return 1
 
     file_adapter = FileExternalMemoryAdapter(
-        profiles_dir=cfg.get("external_profiles_dir", "data/external_profiles")
+        profiles_dir=cfg.get("external_profiles_dir", "var/data/external_profiles")
     )
 
     if args.direction == "pull":

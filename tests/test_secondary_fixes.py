@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from app.agents.orchestration.chat_config import ChatAgentConfig
-from app.agents.context_builder import (
+from orchestration.chat.chat_config import ChatAgentConfig
+from agents.context_builder import (
     compress_history_for_knowledge,
     dedupe_history_turns,
 )
-from app.agents.roles.retrieval_router import should_use_direct_llm_for_intent
+from agents.roles.retrieval_router import should_use_direct_llm_for_intent
 
 
 def test_dedupe_history_turns_consecutive():
@@ -48,25 +48,44 @@ def test_compress_history_dedupes_user():
 
 
 def test_should_use_direct_llm_for_intent():
-    cfg = ChatAgentConfig(enable_memory_tools=True, knowledge_direct_llm=True)
+    cfg = ChatAgentConfig(
+        enable_memory_tools=True,
+        knowledge_direct_llm=True,
+        enable_web_search=False,
+    )
+    # 主路径 A：知识/回忆/寒暄直连
     assert should_use_direct_llm_for_intent("knowledge", cfg)
     assert should_use_direct_llm_for_intent("chitchat", cfg)
-    assert not should_use_direct_llm_for_intent("recall", cfg)
+    assert should_use_direct_llm_for_intent("recall", cfg)
+    assert should_use_direct_llm_for_intent("recall_and_knowledge", cfg)
+    # 行动层：skill / profile → ReAct
+    assert not should_use_direct_llm_for_intent("skill", cfg)
     assert not should_use_direct_llm_for_intent("profile", cfg)
-    off = ChatAgentConfig(enable_memory_tools=True, knowledge_direct_llm=False)
-    assert not should_use_direct_llm_for_intent("knowledge", off)
+    assert should_use_direct_llm_for_intent(
+        "profile", cfg, force_direct=True
+    )
+    # knowledge_direct_llm=false 不再把 knowledge 拧回 ReAct
+    off = ChatAgentConfig(
+        enable_memory_tools=True,
+        knowledge_direct_llm=False,
+        enable_web_search=False,
+    )
+    assert should_use_direct_llm_for_intent("knowledge", off)
 
 
 @pytest.mark.asyncio
 async def test_session_search_user_fallback():
     from unittest.mock import AsyncMock, MagicMock
 
-    from core.composition.run_context import RunContext
-    from core.domain.context import RequestContext
+    from contracts.composition.run_context import RunContext
+    from contracts.domain.context import RequestContext
 
-    from agent_platform.memory.adapters.memory_port_adapter import MemoryPortAdapter
+    from memory.adapters.memory_port_adapter import MemoryPortAdapter
 
     archive = MagicMock()
+    archive.get_session = AsyncMock(
+        return_value={"session_id": "s", "tenant_id": "t", "user_id": "u"}
+    )
     archive.search_messages = AsyncMock(
         return_value=[
             {
@@ -96,7 +115,6 @@ async def test_session_search_user_fallback():
         session_search_rerank=False,
     )
     adapter._ensure_session_vector_index_version = AsyncMock()
-    adapter._filter_messages_by_acl = lambda msgs, _ctx: msgs
     ctx = RequestContext(
         tenant_id="t", user_id="u", session_id="s", trace_id="tr", channel="test"
     )

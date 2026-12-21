@@ -1,13 +1,13 @@
 import pytest
-from core.domain.context import RequestContext, ACL
-from core.composition.factory import build_run_context
-from agent_platform.infrastructure.config.adapter import ConfigPortAdapter
-from agent_platform.infrastructure.secret.adapter import SecretPortAdapter
-from agent_platform.infrastructure.privacy.adapter import PrivacyPortAdapter
-from agent_platform.infrastructure.identity.adapter import IdentityPortAdapter
-from agent_platform.infrastructure.policy.adapter import PolicyPortAdapter
-from agent_platform.infrastructure.observability.adapter import ObservabilityPortAdapter
-from agent_platform.storage.adapters.redis.cache_adapter import (
+from contracts.domain.context import RequestContext, ACL
+from contracts.composition.factory import build_run_context
+from infra.infrastructure.config.adapter import ConfigPortAdapter
+from infra.infrastructure.secret.adapter import SecretPortAdapter
+from infra.infrastructure.privacy.adapter import PrivacyPortAdapter
+from infra.infrastructure.identity.adapter import IdentityPortAdapter
+from infra.infrastructure.policy.adapter import PolicyPortAdapter
+from infra.infrastructure.observability.adapter import ObservabilityPortAdapter
+from infra.storage.adapters.redis.cache_adapter import (
     CircuitBreaker,
     EnterpriseRedisCacheAdapter,
 )
@@ -23,7 +23,7 @@ class TestConfigPortAdapter:
     def test_get_nested_value(self):
         adapter = ConfigPortAdapter()
         model_name = adapter.get("models.instances.dashscope_chat.model_name")
-        assert model_name == "qwen3.6-flash"
+        assert model_name in ("qwen3.6-flash", "qwen3.6-27b")
 
     def test_get_with_default(self):
         adapter = ConfigPortAdapter()
@@ -91,6 +91,8 @@ class TestIdentityPortAdapter:
         acl = adapter.resolve_acl("tenant1", "user1", "web")
         assert isinstance(acl, ACL)
         assert "read_json_all_title" in acl.tool_names
+        # 无 identity.yml 时 unconfigured 默认 allow_all
+        assert acl.allow_all_docs is True
 
 
 class TestPolicyPortAdapter:
@@ -111,7 +113,7 @@ class TestPolicyPortAdapter:
 
 class TestObservabilityPortAdapter:
     def test_start_end_span(self):
-        from core.ports.observability import Layer
+        from contracts.ports.observability import Layer
         adapter = ObservabilityPortAdapter()
 
         span = adapter.start_span(

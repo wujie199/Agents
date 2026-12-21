@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from core.domain.context import RequestContext
-from agent_platform.memory.adapters.cached_external_memory_adapter import (
+from contracts.domain.context import RequestContext
+from memory.adapters.cached_external_memory_adapter import (
     CachedExternalMemoryAdapter,
 )
-from agent_platform.memory.adapters.file_external_memory_adapter import (
+from memory.adapters.file_external_memory_adapter import (
     FileExternalMemoryAdapter,
 )
 

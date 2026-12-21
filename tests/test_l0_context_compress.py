@@ -5,24 +5,24 @@ from __future__ import annotations
 
 import pytest
 
-from core.domain.context import RequestContext
+from contracts.domain.context import RequestContext
 
-from agent_platform.memory.adapters.context_compressor import (
+from memory.adapters.context_compressor import (
     CompressorConfig,
     HermesContextCompressor,
     compressor_config_from_dict,
 )
-from agent_platform.memory.adapters.context_window_manager import (
+from memory.adapters.context_window_manager import (
     ContextWindowManager,
     prune_old_tool_results,
     repair_tool_message_pairs,
 )
-from app.agents.memory.l0_context import (
+from memory.application.l0_context import (
     apply_l0_to_turn_messages,
     clear_l0_state,
     maybe_compress_turn_context,
 )
-from core.composition.run_context import RunContext
+from contracts.composition.run_context import RunContext
 
 
 def _ctx(session: str = "s1") -> RequestContext:
@@ -216,7 +216,7 @@ def test_should_compress_uses_threshold():
 
 
 def test_store_prompt_tokens_from_response():
-    from app.agents.memory.l0_context import (
+    from memory.application.l0_context import (
         pop_last_prompt_tokens,
         store_prompt_tokens_from_response,
     )
@@ -320,10 +320,10 @@ async def test_maybe_compress_turn_context_stores_state(monkeypatch):
 
 
 def test_resolve_model_window_tokens_from_registry():
-    from agent_platform.model.registry import ModelRegistry
+    from infra.model.registry import ModelRegistry
 
-    from app.agents.memory.l0_context import resolve_model_window_tokens
-    from app.agents.orchestration.chat_config import ChatAgentConfig
+    from memory.application.l0_context import resolve_model_window_tokens
+    from orchestration.chat.chat_config import ChatAgentConfig
 
     class _Models:
         def get_context_window_tokens(self, role):
@@ -335,8 +335,8 @@ def test_resolve_model_window_tokens_from_registry():
 
 
 def test_resolve_model_window_tokens_falls_back_to_chat_cfg():
-    from app.agents.memory.l0_context import resolve_model_window_tokens
-    from app.agents.orchestration.chat_config import ChatAgentConfig
+    from memory.application.l0_context import resolve_model_window_tokens
+    from orchestration.chat.chat_config import ChatAgentConfig
 
     run = RunContext(request=_ctx())
     cfg = ChatAgentConfig(context_window_tokens=96000)

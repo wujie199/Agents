@@ -1,8 +1,8 @@
 import pytest
 
-from core.domain.context import RequestContext
-from core.ports.memory import TurnRecord
-from agent_platform.memory.adapters.turn_buffer import TurnBuffer
+from contracts.domain.context import RequestContext
+from contracts.ports.memory import TurnRecord
+from memory.adapters.turn_buffer import TurnBuffer
 
 
 class _FakeMemory:

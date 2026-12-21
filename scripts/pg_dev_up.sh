@@ -4,7 +4,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PGDATA="${PGDATA:-$REPO_ROOT/data/pg_dev}"
+PGDATA="${PGDATA:-$REPO_ROOT/var/data/pg_dev}"
 PORT="${PG_DEV_PORT:-5433}"
 DB_USER="${PG_DEV_USER:-agents_app}"
 DB_NAME="${PG_DEV_DB:-agents}"

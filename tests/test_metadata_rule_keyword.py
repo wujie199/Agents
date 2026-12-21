@@ -4,14 +4,14 @@ from pathlib import Path
 
 import pytest
 
-from core.ports.ingest import IngestResult, IngestStatus
-from document.rag.components.metadata.rule_keyword import (
+from contracts.ports.ingest import IngestResult, IngestStatus
+from knowledge.rag.components.metadata.rule_keyword import (
     RuleKeywordMetadataEnricher,
     TaggingRule,
     load_tagging_rules,
 )
-from document.rag.application.metadata_pipeline import apply_metadata_enrichment
-from document.rag.config import MetadataConfig, RagPipelineConfig
+from knowledge.rag.application.metadata_pipeline import apply_metadata_enrichment
+from knowledge.rag.config import MetadataConfig, RagPipelineConfig
 
 
 @pytest.fixture
@@ -62,7 +62,7 @@ def test_match_all_mode():
 
 
 def test_apply_metadata_enrichment_disabled():
-    from core.ports.ingest import DocumentFormat
+    from contracts.ports.ingest import DocumentFormat
 
     cfg = RagPipelineConfig(metadata=MetadataConfig(enabled=False))
     ingest = IngestResult(content="甲方 乙方", metadata={})

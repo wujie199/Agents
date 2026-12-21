@@ -7,15 +7,15 @@ import json
 
 import pytest
 
-from core.domain.context import RequestContext
+from contracts.domain.context import RequestContext
 
-from agent_platform.memory.adapters.l1_memory_store import (
+from memory.adapters.l1_memory_store import (
     ENTRY_DELIMITER,
     L1MemoryStore,
 )
-from agent_platform.memory.adapters.memory_port_adapter import MemoryPortAdapter
-from agent_platform.memory.adapters.memory_security import scan_memory_content
-from agent_platform.memory.adapters.hot_memory_file_adapter import HotMemoryFileAdapter
+from memory.adapters.memory_port_adapter import MemoryPortAdapter
+from memory.adapters.memory_security import scan_memory_content
+from memory.adapters.hot_memory_file_adapter import HotMemoryFileAdapter
 
 
 def _ctx(session: str = "s1", user: str = "u1") -> RequestContext:

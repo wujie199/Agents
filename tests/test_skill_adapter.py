@@ -3,11 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from core.domain.context import RequestContext
-from core.composition.run_context import RunContext
-from agent_platform.infrastructure.skills.adapter import SimpleSkillAdapter
-from agent_platform.tools.adapters.tool_port_adapter import ToolPortAdapter
-from agent_platform.memory.memory_tool_registration import register_memory_tools
+from contracts.domain.context import RequestContext
+from contracts.composition.run_context import RunContext
+from infra.infrastructure.skills.adapter import SimpleSkillAdapter
+from infra.tools.adapters.tool_port_adapter import ToolPortAdapter
+from memory.adapters.memory_tool_registration import register_memory_tools
 
 
 def _ctx(channel: str = "test") -> RequestContext:
@@ -127,7 +127,7 @@ steps:
 async def test_skill_step_invokes_memory_tool(tmp_path):
     class _FakeMemory:
         async def skill_search(self, query, context, limit=3):
-            from core.ports.memory import SkillSummary
+            from contracts.ports.memory import SkillSummary
 
             return [
                 SkillSummary(

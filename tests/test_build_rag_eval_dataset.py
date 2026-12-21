@@ -7,13 +7,13 @@ from pathlib import Path
 
 import pytest
 
-from document.rag.evaluation.dataset import load_eval_dataset
+from knowledge.rag.evaluation.dataset import load_eval_dataset
 
 REPO = Path(__file__).resolve().parents[1]
-PDF = REPO / "data/test_docs/扫地机器人100问.pdf"
-TXT_DIR = REPO / "data/test_docs"
+PDF = REPO / "var/data/test_docs/扫地机器人100问.pdf"
+TXT_DIR = REPO / "var/data/test_docs"
 FAQ2 = TXT_DIR / "扫地机器人100问2.txt"
-MERGED = REPO / "data/rag_eval/golden/test_docs_merged.jsonl"
+MERGED = REPO / "var/data/rag_eval/golden/test_docs_merged.jsonl"
 
 @pytest.mark.skipif(not MERGED.is_file(), reason="merged golden not built")
 def test_merged_golden_dataset():
@@ -37,7 +37,7 @@ def test_merged_golden_dataset():
 
 @pytest.mark.skipif(not FAQ2.is_file(), reason="FAQ2 txt missing")
 def test_build_samples_from_txt_align_index():
-    from document.rag.evaluation.dataset_builder import build_samples_from_txt
+    from knowledge.rag.evaluation.dataset_builder import build_samples_from_txt
 
     rows = build_samples_from_txt(FAQ2, align_index=True)
     assert len(rows) >= 90
@@ -47,7 +47,7 @@ def test_build_samples_from_txt_align_index():
 
 @pytest.mark.skipif(not FAQ2.is_file(), reason="FAQ2 txt missing")
 def test_build_merged_from_txt_dir(tmp_path):
-    from document.rag.evaluation.dataset_builder import build_merged_from_txt_dir
+    from knowledge.rag.evaluation.dataset_builder import build_merged_from_txt_dir
 
     out = tmp_path / "merged.jsonl"
     meta = build_merged_from_txt_dir(TXT_DIR, out, glob="扫地机器人100问2.txt")
@@ -57,7 +57,7 @@ def test_build_merged_from_txt_dir(tmp_path):
 
 @pytest.mark.skipif(not PDF.is_file(), reason="FAQ PDF missing")
 def test_build_pdf_dataset(tmp_path):
-    from document.rag.evaluation.dataset_builder import build_pdf_dataset
+    from knowledge.rag.evaluation.dataset_builder import build_pdf_dataset
 
     out = tmp_path / "out.jsonl"
     meta = build_pdf_dataset(PDF, out, target_count=100)

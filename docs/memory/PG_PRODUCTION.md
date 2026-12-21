@@ -29,9 +29,9 @@ export MEMORY_CONFIG=config/memory.production.example.yml
 ## 3. 健康检查
 
 ```bash
-python document/query_memory.py --pg archive-health
+python memory/query_memory.py --pg archive-health
 # 或 MEMORY_CONFIG 已指向生产 yml 时：
-python document/query_memory.py archive-health
+python memory/query_memory.py archive-health
 ```
 
 期望：`archive_db.status=healthy`，且 `sessions/messages/tool_calls` 表存在。
@@ -39,12 +39,12 @@ python document/query_memory.py archive-health
 ## 4. 从 SQLite 迁数据（若有历史）
 
 ```bash
-python document/query_memory.py migrate-archive \
+python memory/query_memory.py migrate-archive \
   --sqlite-path data/session_archive.db \
   --dry-run
 
 export PGPASSWORD=...
-python document/query_memory.py migrate-archive \
+python memory/query_memory.py migrate-archive \
   --sqlite-path data/session_archive.db \
   --reindex --vector --tenant YOUR_TENANT
 ```
@@ -56,8 +56,8 @@ python document/query_memory.py migrate-archive \
 3. CLI 验证：
 
 ```bash
-python document/query_memory.py session-list --tenant t1 --user u1
-python document/query_memory.py session-search \
+python memory/query_memory.py session-list --tenant t1 --user u1
+python memory/query_memory.py session-search \
   --tenant t1 --user u1 --session s1 --query "测试"
 ```
 
@@ -65,8 +65,8 @@ python document/query_memory.py session-search \
 
 | 任务 | 命令 / 说明 |
 |---|---|
-| 过期清理 | `python document/query_memory.py purge-expired --days 90`（建议 cron） |
-| 补向量 | `python document/query_memory.py --vector reindex --tenant t1` |
+| 过期清理 | `python memory/query_memory.py purge-expired --days 90`（建议 cron） |
+| 补向量 | `python memory/query_memory.py --vector reindex --tenant t1` |
 | 合规删除 | `purge-user --tenant t1 --user u1` |
 | 回滚 | `archive_backend: sqlite` + 保留的 `.db` 备份（勿双写） |
 
@@ -89,6 +89,6 @@ Chat / REPL 已自动 `persist_turn`；上线前仍建议 `session-append` 或�
 ## 9. Checkpointer 清理
 
 ```bash
-python document/query_memory.py checkpoint-purge --days 90
+python memory/query_memory.py checkpoint-purge --days 90
 # 或 cron: python scripts/memory_archive_cron.py --checkpoint-purge
 ```

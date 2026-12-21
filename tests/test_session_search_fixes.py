@@ -5,15 +5,15 @@ from __future__ import annotations
 import pytest
 from unittest.mock import AsyncMock, MagicMock
 
-from app.agents.orchestration.chat_config import ChatAgentConfig
-from app.agents.context_builder import (
+from orchestration.chat.chat_config import ChatAgentConfig
+from agents.context_builder import (
     is_empty_session_search_text,
     prefetch_l4_profile,
     prefetch_session_recall,
 )
-from agent_platform.memory.adapters.session_search_terms import extract_search_terms
-from core.composition.run_context import RunContext
-from core.domain.context import RequestContext
+from memory.adapters.session_search_terms import extract_search_terms
+from contracts.composition.run_context import RunContext
+from contracts.domain.context import RequestContext
 
 
 def test_extract_search_terms_chinese():

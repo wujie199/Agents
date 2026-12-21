@@ -6,11 +6,11 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from core.composition.run_context import RunContext
-from core.domain.context import RequestContext
+from contracts.composition.run_context import RunContext
+from contracts.domain.context import RequestContext
 
-from app.agents.orchestration.chat_config import ChatAgentConfig
-from app.agents.memory.memory_tools import build_memory_tools
+from orchestration.chat.chat_config import ChatAgentConfig
+from memory.application.memory_tools import build_memory_tools
 
 
 def _ctx() -> RunContext:
@@ -45,6 +45,7 @@ def test_build_memory_tools_full_stack():
             enable_memory_tools=True,
             enable_skill_tools=True,
             enable_l4_tools=True,
+            enable_web_search=False,
         ),
     )
     names = {t.name for t in tools}
@@ -66,6 +67,7 @@ def test_build_memory_tools_l2_only():
             enable_memory_tools=True,
             enable_skill_tools=False,
             enable_l4_tools=False,
+            enable_web_search=False,
         ),
     )
     names = {t.name for t in tools}

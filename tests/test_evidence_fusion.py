@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from unittest.mock import MagicMock
 
-from app.agents.roles.evidence_fusion import (
+from agents.roles.evidence_fusion import (
     FusedEvidence,
     fuse_evidence,
     _content_fingerprint,
@@ -14,7 +14,7 @@ from app.agents.roles.evidence_fusion import (
     _parse_recall_items,
     _parse_rag_items,
 )
-from app.agents.orchestration.chat_config import ChatAgentConfig
+from orchestration.chat.chat_config import ChatAgentConfig
 
 
 def _cfg(**kw) -> ChatAgentConfig:

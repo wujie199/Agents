@@ -83,7 +83,7 @@ bundle = await ctx.rag.route_and_retrieve(
 批量写章：
 
 ```python
-from core.ports.rag import RetrieveRequest
+from contracts.ports.rag import RetrieveRequest
 
 requests = [
     RetrieveRequest(

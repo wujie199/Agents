@@ -14,7 +14,7 @@ from .config_handler import (
 )
 from .logger_handler import get_logger as setup_logger, logger
 from .path_tools import get_project_root, get_abs_path
-from document.rag.shared.file_handler import (
+from knowledge.rag.shared.file_handler import (
     get_file_md5_hex,
     pdf_loader,
     txt_loader,
@@ -23,7 +23,7 @@ from document.rag.shared.file_handler import (
 from .token_counter import count_tokens
 # data_cleaner implementation now lives under rag; import from there to
 # keep top-level compatibility while ensuring single canonical implementation.
-from document.rag.shared.data_cleaner import (
+from knowledge.rag.shared.data_cleaner import (
     clean_text,
     postprocess_ocr,
     extract_table_text,
@@ -49,7 +49,7 @@ def load_prompt():
         return ''
 from .retry_tools import auto_retry
 from .json_parser import extract_and_parse_json
-from document.rag.shared.text_chunker import split_text_into_chunks
+from knowledge.rag.shared.text_chunker import split_text_into_chunks
 from .async_http import AsyncHttpClient
 from .cache_handler import SQLiteCache
 

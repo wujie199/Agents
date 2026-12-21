@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_platform.model.local_llm_resolver import (
+from infra.model.local_llm_resolver import (
     _is_complete_hf_dir,
     discover_local_llm,
 )
@@ -45,13 +45,13 @@ def test_discover_none_when_empty(tmp_path, monkeypatch):
 def test_registry_cloud_when_no_local(tmp_path, monkeypatch):
     monkeypatch.setenv("LOCAL_LLM_ROOT", str(tmp_path / "none"))
     monkeypatch.setenv("LOCAL_LLM_BASE_URL", "http://127.0.0.1:59999/v1")
-    from agent_platform.model.registry import ModelRegistry
+    from infra.model.registry import ModelRegistry
 
     reg = ModelRegistry(config_path="config/models.yml")
     role = reg._roles["main_llm"]
     assert role.profile == "dashscope_chat"
-    assert role.fallback_chain == ["ollama_chat", "local_hf_chat"]
+    assert role.fallback_chain == []
     router = reg._roles["router_llm"]
     assert router.profile == "dashscope_chat"
     assert router.fallback_chain == []
-    assert reg._profiles["dashscope_chat"].model_name == "qwen3.6-plus"
+    assert reg._profiles["dashscope_chat"].model_name == "qwen3.6-27b"

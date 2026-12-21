@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from core.domain.evidence import Evidence, EvidenceBundle, SourceType
+from contracts.domain.evidence import Evidence, EvidenceBundle, SourceType
 
-from app.agents.orchestration.chat_config import ChatAgentConfig
-from app.agents.context_builder import _format_turns_for_summary
-from app.agents.prompts.prompt_builder import (
+from orchestration.chat.chat_config import ChatAgentConfig
+from agents.context_builder import _format_turns_for_summary
+from agents.prompts.prompt_builder import (
     EVIDENCE_EVAL_GROUNDING_RULES,
     EVIDENCE_GROUNDING_RULES,
     RAG_MISS_GROUNDING_RULES,

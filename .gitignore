@@ -16,19 +16,60 @@ build/
 .arts/
 
 # Model weights (too large for GitHub)
-document/rag/weights/
-document/ocr/weights/
+knowledge/rag/weights/
+knowledge/ocr/weights/
+knowledge/rag/weights/
+knowledge/ocr/weights/
 assets/llm/
 assets/vision/
 model/
 
 # Logs and secrets
-logs/
 .env
 .env.*
+!.env.example
+config/langfuse.env
+!config/langfuse.env.example
 *.log
 
-# Runtime data (optional local artifacts)
+# Runtime data root (default: var/)
+var/logs/
+var/workspace/
+var/data/index/
+var/data/cache/
+var/data/chroma/
+var/data/chroma_dev/
+var/data/chroma*/
+var/data/rag_offline/
+var/data/bm25_index/
+var/data/session_vectors/
+var/data/logs/
+var/data/outputs/
+var/data/objects/
+var/data/test_objects/
+var/data/test_chroma/
+var/data/test_memory/
+var/data/memory/
+var/data/memory_dev/
+var/data/memory_prod/
+var/data/memory_cli_store/
+var/data/external_profiles/
+var/data/json/
+var/data/*.db
+var/data/*.lock
+var/data/pg_dev/
+var/data/audit/
+var/data/memory_eval/results/
+var/data/parent_chunks/
+var/data/rag_eval/results/
+var/data/embedding_cache/
+var/data/indexed_by_md5.json
+var/langfuse_synthetic/
+var/langfuse_inspect/
+
+# Legacy runtime paths (pre-var/ migration; keep for older checkouts)
+# Formerly top-level: data/  logs/  workspace/  parent_chunks/
+logs/
 data/index/
 data/cache/
 data/chroma/
@@ -55,6 +96,8 @@ data/pg_dev/
 data/audit/
 data/memory_eval/results/
 parent_chunks/
+data/rag_eval/results/
+
 app/.cursor/
 .cursor/
-data/rag_eval/results/
+interfaces/.cursor/

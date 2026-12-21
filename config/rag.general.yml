@@ -1,0 +1,35 @@
+# 通用 PDF/文档建库 profile — 增量覆盖 config/rag.yml（OCR + 七步分块，非 FAQ 专路）
+# 用法: python knowledge/build_rag_index.py --profile general path/to.pdf
+# Web 上传：非 FAQ/合同信号的 PDF 默认走本 profile
+# 粒度对齐本机 BGE-small 512 token，避免表/长段硬截断
+
+enable_graph_index: false
+
+chunk_pipeline:
+  domain: general
+  preserve_faq_pairs: true
+  target_min: 120
+  target_max: 360
+  target_ideal: 220
+  max_chunk_size: 1000
+  child_target_chars: 180
+  parent_min_chars: 400
+  parent_max_chars: 900
+  contextual_prefix_max_chars: 80
+  prefer_html_tables: false
+  max_table_rows: 8
+  max_table_chars: 800
+  max_unit_chars: 700
+
+ingest:
+  enable_header_footer_dedup: true
+
+retrieval:
+  enable_router: false
+  auto_route: false
+
+rewrite:
+  enable_multi_query: false
+  two_stage:
+    enabled: false
+    require_maintenance_source: false

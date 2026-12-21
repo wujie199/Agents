@@ -1,7 +1,7 @@
 import pytest
 
-from agent_platform.storage.adapters.chroma.vector_adapter import ChromaVectorAdapter
-from core.ports.storage.vector import VectorRecord
+from infra.storage.adapters.chroma.vector_adapter import ChromaVectorAdapter
+from contracts.ports.storage.vector import VectorRecord
 
 
 @pytest.fixture

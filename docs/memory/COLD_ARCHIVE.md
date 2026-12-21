@@ -16,20 +16,20 @@ l2:
   retention_days: 90
 ```
 
-启用后需配置 `object_store`（生产为 S3/OBS；开发无凭证时 `S3ObjectStoreAdapter` 降级到 `data/objects/`）。
+启用后需配置 `object_store`（生产为 S3/OBS；开发无凭证时 `S3ObjectStoreAdapter` 降级到 `var/data/objects/`）。
 
-## CLI（`document/query_memory.py`）
+## CLI（`memory/query_memory.py`）
 
 ```bash
 # 启用冷归档（或 config 中 enable_cold_archive: true）
-python document/query_memory.py --cold-archive archive-session \
+python memory/query_memory.py --cold-archive archive-session \
   --tenant t1 --user u1 --session sess-001
 
-python document/query_memory.py --cold-archive archive-expired --days 90
+python memory/query_memory.py --cold-archive archive-expired --days 90
 
-python document/query_memory.py --cold-archive cold-list --tenant t1 --user u1
+python memory/query_memory.py --cold-archive cold-list --tenant t1 --user u1
 
-python document/query_memory.py --cold-archive cold-fetch \
+python memory/query_memory.py --cold-archive cold-fetch \
   --tenant t1 --user u1 --session sess-001
 ```
 
@@ -66,16 +66,16 @@ python document/query_memory.py --cold-archive cold-fetch \
 
 ```bash
 # 冷搜索索引 + 向量 reindex 一次完成（需 --cold-archive --vector）
-python document/query_memory.py --cold-archive --vector backfill-all \
+python memory/query_memory.py --cold-archive --vector backfill-all \
   --tenant t1 [--user u1] [--dry-run]
 
 # 分项
-python document/query_memory.py --cold-archive backfill-cold-search --tenant t1
-python document/query_memory.py --vector reindex --tenant t1
+python memory/query_memory.py --cold-archive backfill-cold-search --tenant t1
+python memory/query_memory.py --vector reindex --tenant t1
 ```
 
 生产配置见 `config/memory.production.example.yml`（PG、`enable_cold_archive: true`、`enable_session_vector_index: true`）。
 
 ## Checkpointer
 
-图状态快照与 L2 分工见 `document/memory/CHECKPOINTER.md`。
+图状态快照与 L2 分工见 `knowledge/memory/CHECKPOINTER.md`。

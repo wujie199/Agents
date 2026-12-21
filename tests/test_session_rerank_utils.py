@@ -1,6 +1,6 @@
 import pytest
 
-from agent_platform.memory.adapters.session_rerank_utils import rerank_message_dicts
+from memory.adapters.session_rerank_utils import rerank_message_dicts
 
 
 def test_rerank_orders_by_relevance():

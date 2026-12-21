@@ -7,11 +7,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from core.composition.run_context import RunContext
-from core.domain.context import RequestContext
-from core.ports.memory import PromptMemorySnapshot
+from contracts.composition.run_context import RunContext
+from contracts.domain.context import RequestContext
+from contracts.ports.memory import PromptMemorySnapshot
 
-from app.web.memory_commands import (
+from interfaces.web.memory_commands import (
     is_memory_slash_command,
     try_handle_memory_slash_command,
 )
@@ -49,7 +49,7 @@ def test_is_memory_slash_command(message, expected):
 async def test_pending_empty():
     ctx = _ctx()
     with patch(
-        "app.web.memory_commands.list_pending_l1_deltas", return_value=[]
+        "interfaces.web.memory_commands.list_pending_l1_deltas", return_value=[]
     ):
         out = await try_handle_memory_slash_command(ctx, "/pending")
     assert out == "（当前无待确认的 L1 记忆）"
@@ -60,7 +60,7 @@ async def test_pending_lists_rows():
     ctx = _ctx()
     pending = [{"key": "姓名", "value": "武杰", "source": "user"}]
     with patch(
-        "app.web.memory_commands.list_pending_l1_deltas", return_value=pending
+        "interfaces.web.memory_commands.list_pending_l1_deltas", return_value=pending
     ):
         out = await try_handle_memory_slash_command(ctx, "/pending")
     assert "武杰" in out
@@ -75,9 +75,9 @@ async def test_confirm_applies_and_refreshes_snapshot():
     ctx.memory.compose_prompt_snapshot.return_value = snap
 
     with patch(
-        "app.web.memory_commands.list_pending_l1_deltas", return_value=pending
+        "interfaces.web.memory_commands.list_pending_l1_deltas", return_value=pending
     ), patch(
-        "app.web.memory_commands.confirm_pending_l1", new_callable=AsyncMock, return_value=1
+        "interfaces.web.memory_commands.confirm_pending_l1", new_callable=AsyncMock, return_value=1
     ) as mock_confirm:
         out = await try_handle_memory_slash_command(ctx, "/confirm")
 

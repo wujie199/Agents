@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from agent_platform.memory.adapters.config_loader import (
+from memory.adapters.config_loader import (
     ensure_memory_config_env,
     resolve_memory_config_path,
 )

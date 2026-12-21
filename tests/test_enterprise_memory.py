@@ -6,11 +6,11 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from core.domain.context import RequestContext
-from core.composition.run_context import RunContext
-from core.ports.memory import PromptMemorySnapshot
+from contracts.domain.context import RequestContext
+from contracts.composition.run_context import RunContext
+from contracts.ports.memory import PromptMemorySnapshot
 
-from app.agents.memory.enterprise_memory import (
+from memory.application.enterprise_memory import (
     confirm_pending_l1,
     get_memory_status,
     list_user_sessions,

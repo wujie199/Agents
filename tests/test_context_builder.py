@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import pytest
 
-from app.agents.orchestration.chat_config import ChatAgentConfig
-from app.agents.context_builder import (
+from orchestration.chat.chat_config import ChatAgentConfig
+from agents.context_builder import (
     _collect_recent_user_messages,
     compress_history_for_knowledge,
     is_cross_session_recall,
     is_meta_recall_query,
     is_name_intro_query,
     is_recall_query,
+    is_recall_stored_fact_query,
+    is_vague_query,
     prefetch_session_recall,
     resolve_recall_scope,
     should_run_rag,
@@ -25,7 +27,32 @@ def test_should_run_rag_gates_greeting():
     cfg = ChatAgentConfig(enable_rag_gating=True)
     assert not should_run_rag("你好", cfg)
     assert not should_run_rag("hello", cfg)
+    assert not should_run_rag("介绍一下你自己", cfg)
+    assert not should_run_rag("你能做什么", cfg)
     assert should_run_rag("如何选择扫地机器人", cfg)
+    assert should_run_rag("介绍一下道路平面设计", cfg)
+
+
+def test_is_vague_query():
+    assert is_vague_query("帮我查一下")
+    assert is_vague_query("搜一下")
+    assert is_vague_query("啊？")
+    assert not is_vague_query("查一下 Redis 怎么配")
+    assert not is_vague_query("刚才说的那个方案怎么样了")
+    assert not is_vague_query("介绍一下道路平面设计")
+
+
+def test_should_run_rag_gates_vague():
+    cfg = ChatAgentConfig(enable_rag_gating=True)
+    assert not should_run_rag("帮我查一下", cfg)
+
+
+def test_is_recall_stored_fact_query():
+    assert is_recall_stored_fact_query("你还记得我的名字吗")
+    assert is_recall_stored_fact_query("还记得我叫什么吗")
+    assert not is_recall_stored_fact_query("记住我叫张三")
+    assert not is_recall_stored_fact_query("叫什么名字")
+    assert not is_recall_stored_fact_query("之前问过什么")
 
 
 def test_is_recall_query():
@@ -90,9 +117,9 @@ def test_trim_history_tail_chars():
 async def test_prepare_session_context_no_llm():
     from unittest.mock import AsyncMock, MagicMock
 
-    from core.composition.run_context import RunContext
-    from core.domain.context import RequestContext
-    from app.agents.context_builder import prepare_session_context
+    from contracts.composition.run_context import RunContext
+    from contracts.domain.context import RequestContext
+    from agents.context_builder import prepare_session_context
 
     cfg = ChatAgentConfig(
         enable_rolling_summary=True,
@@ -125,8 +152,8 @@ async def test_prepare_session_context_no_llm():
 async def test_prefetch_session_recall_meta_uses_recent_turns():
     from unittest.mock import AsyncMock, MagicMock
 
-    from core.composition.run_context import RunContext
-    from core.domain.context import RequestContext
+    from contracts.composition.run_context import RunContext
+    from contracts.domain.context import RequestContext
 
     memory = MagicMock()
     memory.session_search = AsyncMock(return_value="semantic hit")
@@ -163,8 +190,8 @@ async def test_prefetch_session_recall_meta_uses_recent_turns():
 async def test_prefetch_session_recall_topic_uses_semantic_search():
     from unittest.mock import AsyncMock, MagicMock
 
-    from core.composition.run_context import RunContext
-    from core.domain.context import RequestContext
+    from contracts.composition.run_context import RunContext
+    from contracts.domain.context import RequestContext
 
     memory = MagicMock()
     memory.session_search = AsyncMock(return_value="之前讨论过扫地机器人")
@@ -192,6 +219,8 @@ async def test_prefetch_session_recall_topic_uses_semantic_search():
 def test_is_name_intro_query():
     assert is_name_intro_query("叫武杰")
     assert is_name_intro_query("我叫李明")
+    assert is_name_intro_query("我的名字叫张三")
+    assert is_name_intro_query("我的名字是张三")
     assert not is_name_intro_query("你好")
 
 

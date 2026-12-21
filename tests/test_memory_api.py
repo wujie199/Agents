@@ -9,12 +9,12 @@ import pytest
 fastapi = pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
-from core.domain.context import RequestContext
-from core.composition.run_context import RunContext
+from contracts.domain.context import RequestContext
+from contracts.composition.run_context import RunContext
 
-from app.api.chat_server import create_app
-from app.agents.orchestration.chat_config import load_chat_config
-from app.agents.orchestration.chat_service import ChatSessionHandle
+from interfaces.api.chat_server import create_app
+from orchestration.chat.chat_config import load_chat_config
+from orchestration.chat.chat_service import ChatSessionHandle
 
 
 def _light_run_ctx() -> RunContext:
@@ -42,16 +42,16 @@ def client():
         chat_cfg=load_chat_config("config", profile="dev"),
     )
     with patch(
-        "app.api.chat_server.bootstrap_memory_runtime",
+        "interfaces.api.chat_server.bootstrap_memory_runtime",
         new=AsyncMock(return_value={"memory_ready": True}),
     ), patch(
-        "app.api.chat_server.build_chat_run_context",
+        "interfaces.api.chat_server.build_chat_run_context",
         return_value=_light_run_ctx(),
     ), patch(
-        "app.api.chat_server.ChatSessionRegistry.get_or_create",
+        "interfaces.api.chat_server.ChatSessionRegistry.get_or_create",
         new=AsyncMock(return_value=handle),
     ):
-        app = create_app(config_dir="config", data_dir="data")
+        app = create_app(config_dir="config", data_dir="var/data")
         with TestClient(app) as c:
             yield c
 

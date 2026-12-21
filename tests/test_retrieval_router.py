@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from app.agents.orchestration.chat_config import ChatAgentConfig
-from app.agents.roles.retrieval_router import (
+from orchestration.chat.chat_config import ChatAgentConfig
+from agents.roles.retrieval_router import (
     build_retrieval_plan,
     classify_intent,
     resolve_recall_strategy,
+    should_prefetch_web_search,
 )
 
 
@@ -41,6 +42,10 @@ def test_classify_mixed_recall_knowledge():
 
 def test_classify_chitchat():
     assert classify_intent("你好", _cfg()) == "chitchat"
+    assert classify_intent("介绍一下你自己", _cfg()) == "chitchat"
+    assert classify_intent("请介绍一下你自己", _cfg()) == "chitchat"
+    assert classify_intent("你能做什么", _cfg()) == "chitchat"
+    assert classify_intent("介绍一下道路平面设计", _cfg()) == "knowledge"
 
 
 def test_classify_profile_name():
@@ -145,6 +150,37 @@ def test_chitchat_runs_neither():
     assert not plan.run_session_search
 
 
+def test_clarify_vague_query_skips_retrieval():
+    plan = build_retrieval_plan("帮我查一下", _cfg(), enable_rag=True)
+    assert plan.intent == "clarify"
+    assert not plan.run_rag
+    assert not plan.run_session_search
+    assert plan.skip_rag_reason == "vague_query"
+    assert plan.skip_recall_reason == "vague_query"
+    assert not should_prefetch_web_search("clarify", _cfg(enable_web_search=True))
+
+
+def test_knowledge_with_object_not_clarify():
+    assert classify_intent("查一下 Redis 集群怎么配", _cfg()) == "knowledge"
+
+
+def test_recall_stored_name_not_profile():
+    plan = build_retrieval_plan("你还记得我的名字吗", _cfg(), enable_rag=True)
+    assert plan.intent == "recall"
+    assert plan.run_session_search
+    assert not plan.run_l4
+    assert not plan.run_rag
+
+
+def test_router_eval_output_includes_query():
+    from agents.roles.retrieval_router import _router_eval_output
+
+    plan = build_retrieval_plan("帮我查一下", _cfg(), enable_rag=True)
+    out = _router_eval_output("帮我查一下", plan)
+    assert out.get("query") == "帮我查一下"
+    assert out.get("intent") == "clarify"
+
+
 def test_knowledge_session_search_does_not_skip_rag_on_miss():
     """知识类并行 L2 预检索未命中时仍应走 RAG。"""
     import asyncio
@@ -155,10 +191,10 @@ def test_knowledge_session_search_does_not_skip_rag_on_miss():
 async def _knowledge_session_search_rag_not_skipped():
     from unittest.mock import AsyncMock, MagicMock
 
-    from app.agents.orchestration.chat_nodes import build_turn_messages
-    from core.composition.run_context import RunContext
-    from core.domain.context import RequestContext
-    from core.domain.evidence import Evidence, EvidenceBundle, SourceType
+    from orchestration.chat.chat_nodes import build_turn_messages
+    from contracts.composition.run_context import RunContext
+    from contracts.domain.context import RequestContext
+    from contracts.domain.evidence import Evidence, EvidenceBundle, SourceType
 
     req = RequestContext(
         tenant_id="t1", user_id="u1", session_id="s1", trace_id="t", channel="test"

@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import pytest
 
-from agent_platform.storage.adapters.sqlite.relational_adapter import (
+from infra.storage.adapters.sqlite.relational_adapter import (
     AsyncSQLiteRelationalAdapter,
 )
-from agent_platform.memory.adapters.hot_memory_relational_adapter import (
+from memory.adapters.hot_memory_relational_adapter import (
     HotMemoryRelationalAdapter,
 )
-from core.domain.context import RequestContext
-from core.ports.memory import MemoryDelta
+from contracts.domain.context import RequestContext
+from contracts.ports.memory import MemoryDelta
 
 
 @pytest.mark.asyncio

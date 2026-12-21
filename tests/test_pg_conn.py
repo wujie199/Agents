@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from unittest.mock import patch
 
-from agent_platform.memory.adapters.pg_conn import (
+from memory.adapters.pg_conn import (
     build_postgres_conn_string,
     is_postgresql_archive,
 )

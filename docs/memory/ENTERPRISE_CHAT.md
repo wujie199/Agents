@@ -3,7 +3,7 @@
 ## 0. 开发默认（开箱即用）
 
 ```bash
-python app/chat_repl.py --tenant tenant1 --user user1 --session chat1
+python interfaces/cli/chat_repl.py --tenant tenant1 --user user1 --session chat1
 ```
 
 - **记忆**：`config/memory.yml` 分段配置（l1/l2/archive/vector/skills/l4/cold_archive）；dev 默认全开，**无需** `MEMORY_CONFIG`
@@ -24,7 +24,7 @@ export REDIS_URL=redis://localhost:6379/0   # 可选，默认 localhost:6379；d
 export CHAT_API_KEY=your-secret
 export LANGGRAPH_CHECKPOINT_PATH=data/langgraph_checkpoints.db
 
-python -m app.api.chat_server --profile production --port 8080
+python -m interfaces.api.chat_server --profile production --port 8080
 ```
 
 Chat Agent 配置（可选）：
@@ -85,7 +85,7 @@ Context 预检索：`session_search_prefetch_scope`（auto/session/user）、`sk
 # 快速 smoke（mock，无 LLM）
 python scripts/memory_eval.py --dataset sample.jsonl --mock-only --run-id smoke
 
-# 企业级专项（短路径自动解析到 data/memory_eval/golden/）
+# 企业级专项（短路径自动解析到 var/data/memory_eval/golden/）
 python scripts/memory_eval.py --dataset enterprise.jsonl --mock-only
 python scripts/memory_eval.py --dataset hitl_finalize.jsonl --mock-only
 python scripts/memory_eval.py --dataset l4_merge.jsonl --mock-only
@@ -103,7 +103,7 @@ python scripts/memory_eval.py --dataset sample.jsonl --use-llm
 
 - **L2 Session Archive**：messages / tool_calls（PG/SQLite，合规真相源）
 - **LangGraph Checkpointer**：
-  - **dev / SQLite L2**：`data/langgraph_checkpoints.db`（与 L2 同目录）
+  - **dev / SQLite L2**：`var/data/langgraph_checkpoints.db`（与 L2 同目录）
   - **production / PostgreSQL L2**：`AsyncPostgresSaver` 与 L2 **共用 `DATABASE_URL`**（启动时 `resolve_chat_checkpointer_async` 自动初始化）
 - Chat 每轮从 L2 重建 messages，Checkpointer 用于图状态 / 中断恢复
 - 进程退出时调用 `teardown_postgres_checkpointer()` 释放 PG 连接
@@ -158,8 +158,8 @@ observability:
     persist: 500
   rate_limit_backend: memory   # memory | redis
   max_qps_per_tenant: 100
-  audit_persist: false         # true → data/audit/audit_YYYY-MM-DD.jsonl
-  audit_log_dir: data/audit
+  audit_persist: false         # true → var/data/audit/audit_YYYY-MM-DD.jsonl
+  audit_log_dir: var/data/audit
   audit_content: redacted       # hash | redacted | full（turn 包 user/assistant 正文策略）
   audit_include_retrieval: true # turn 包是否含 prepare 检索摘要
   audit_include_tools: true     # turn 包是否含 agent_events 工具摘要
@@ -168,7 +168,7 @@ observability:
 
 - **Redis 限流**：设置 `observability.rate_limit_backend: redis` 或环境变量 `REDIS_URL` 时，PolicyMiddleware 使用 Redis 1 秒滑动窗口；Redis 不可用时 **fail-open** 回退进程内限流。
 - **审计持久化**：`audit_persist: true` 时追加 NDJSON，字段含 `trace_id`、`tenant_id`、`user_id`、`session_id`、`node`、`duration_ms`、`error`、`content_hashes`、`ts`。
-- **Turn 级审计**（`ConversationAuditMiddleware`）：`prepare` 暂存检索摘要，`persist` 写入 `data/audit/conversation_turn_YYYY-MM-DD.jsonl`。事件 `event_type=conversation.turn`，含 `user_input` / `assistant_text`（按 `audit_content`：`hash` 仅摘要、`redacted` 脱敏明文、`full` 原文截断）、`prepare`（intent、evidences、memory_summary）、`memory`（turn_decision、layer_triggers、l0_applied、pending）、`tools`（agent_events 摘要）、`nodes`（各节点耗时）。
+- **Turn 级审计**（`ConversationAuditMiddleware`）：`prepare` 暂存检索摘要，`persist` 写入 `var/data/audit/conversation_turn_YYYY-MM-DD.jsonl`。事件 `event_type=conversation.turn`，含 `user_input` / `assistant_text`（按 `audit_content`：`hash` 仅摘要、`redacted` 脱敏明文、`full` 原文截断）、`prepare`（intent、evidences、memory_summary）、`memory`（turn_decision、layer_triggers、l0_applied、pending）、`tools`（agent_events 摘要）、`nodes`（各节点耗时）。
 
 ### OpenTelemetry（可选）
 
@@ -190,7 +190,7 @@ pip install opentelemetry-api opentelemetry-sdk opentelemetry-exporter-otlp-prot
 | `GET /health` | Redis、L2 Archive、冷归档、Checkpointer |
 | `GET /ready` | production 严格模式（依赖未就绪返回 503） |
 
-CLI：`python document/query_memory.py archive-health`、`checkpoint-health`
+CLI：`python memory/query_memory.py archive-health`、`checkpoint-health`
 
 ## 7. 检索路由（L0）与 LLM guardrail
 

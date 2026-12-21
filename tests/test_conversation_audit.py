@@ -7,12 +7,12 @@ import json
 
 import pytest
 
-from app.agents.middleware.audit_content import apply_audit_content
-from app.agents.middleware.conversation_audit import (
+from agents.middleware.audit_content import apply_audit_content
+from agents.middleware.conversation_audit import (
     ConversationAuditMiddleware,
     build_conversation_turn_entry,
 )
-from app.agents.middleware.privacy import PrivacyMiddleware
+from agents.middleware.privacy import PrivacyMiddleware
 
 
 class _RunCtx:

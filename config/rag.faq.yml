@@ -1,5 +1,6 @@
-# FAQ/PDF 建库 profile — 增量覆盖 config/rag.yml（OCR + 七步分块）
-# 用法: python document/build_rag_index.py --profile faq data/test_docs/*.pdf
+# FAQ 建库 profile — 增量覆盖 config/rag.yml（OCR + 七步分块 + FAQ 一题一切）
+# 用法: python knowledge/build_rag_index.py --profile faq var/data/test_docs/*100问*.pdf
+# Web：仅文件名含 100问/常见问题/N问 等时选用；普通 PDF 见 rag.general.yml
 
 enable_graph_index: false
 

@@ -8,13 +8,13 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 import yaml
 
-from core.domain.context import RequestContext
-from core.composition.run_context import RunContext
+from contracts.domain.context import RequestContext
+from contracts.composition.run_context import RunContext
 
-from agent_platform.memory.adapters.config_loader import load_memory_config
-from app.agents.context_factory import resolve_rag_tenant_id
-from app.agents.orchestration.chat_config import load_chat_config
-from app.agents.memory.memory_bootstrap import (
+from memory.adapters.config_loader import load_memory_config
+from agents.context_factory import resolve_rag_tenant_id
+from orchestration.chat.chat_config import load_chat_config
+from memory.application.memory_bootstrap import (
     bootstrap_memory_runtime,
     seed_l4_profile_if_missing,
 )

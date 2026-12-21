@@ -1,4 +1,4 @@
-from agent_platform.memory.adapters.session_vector_version import (
+from memory.adapters.session_vector_version import (
     compute_session_vector_index_version,
 )
 
@@ -18,7 +18,7 @@ roles:
 """,
         encoding="utf-8",
     )
-    from agent_platform.model.registry import ModelRegistry
+    from infra.model.registry import ModelRegistry
 
     reg = ModelRegistry(config_path=str(models_file))
     version = compute_session_vector_index_version({}, models=reg)

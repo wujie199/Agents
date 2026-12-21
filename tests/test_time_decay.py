@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from datetime import datetime, timezone, timedelta
 
-from agent_platform.memory.adapters.time_decay import (
+from memory.adapters.time_decay import (
     time_decay_factor,
     apply_time_decay_to_fragments,
 )

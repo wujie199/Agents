@@ -6,15 +6,15 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from core.domain.context import RequestContext
-from core.composition.run_context import RunContext
-from core.composition.factory import FakeModelPort
-from core.domain.evidence import Evidence, EvidenceBundle, SourceType
-from core.ports.memory import PromptMemorySnapshot
+from contracts.domain.context import RequestContext
+from contracts.composition.run_context import RunContext
+from contracts.composition.factory import FakeModelPort
+from contracts.domain.evidence import Evidence, EvidenceBundle, SourceType
+from contracts.ports.memory import PromptMemorySnapshot
 
-from app.agents.orchestration.chat_config import ChatAgentConfig
-from app.agents.orchestration.chat_turn import run_chat_turn
-from app.agents.roles.react_turn import dict_messages_to_lc, last_ai_text
+from orchestration.chat.chat_config import ChatAgentConfig
+from orchestration.chat.chat_turn import run_chat_turn
+from agents.roles.react_turn import dict_messages_to_lc, last_ai_text
 
 
 def test_dict_messages_to_lc_roles():
@@ -61,11 +61,17 @@ async def test_run_chat_turn_uses_react_when_tools_enabled():
     rag = MagicMock()
     rag.route_and_retrieve = AsyncMock(return_value=bundle)
 
+    mock_llm = MagicMock()
+    mock_llm.ainvoke = AsyncMock(
+        return_value=MagicMock(
+            choices=[MagicMock(message=MagicMock(content="fallback"))]
+        )
+    )
     ctx = RunContext(
         request=request,
         memory=memory,
         rag=rag,
-        models=FakeModelPort({"main_llm": MagicMock()}),
+        models=FakeModelPort({"main_llm": mock_llm}),
     )
     cfg = ChatAgentConfig(
         enable_rag=True,
@@ -74,7 +80,10 @@ async def test_run_chat_turn_uses_react_when_tools_enabled():
     )
 
     with patch(
-        "app.agents.orchestration.chat_turn.invoke_react_agent",
+        "orchestration.chat.chat_turn.should_use_direct_llm_for_intent",
+        return_value=False,
+    ), patch(
+        "orchestration.chat.chat_turn.invoke_react_agent",
         new=AsyncMock(return_value="ReAct 回复"),
     ) as mock_react:
         result = await run_chat_turn(ctx, "问题", chat_cfg=cfg)

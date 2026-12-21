@@ -2,15 +2,15 @@ import asyncio
 import pytest
 from pathlib import Path
 
-from core.domain.context import RequestContext
-from core.domain.evidence import SourceType
-from document.rag.application.ingest_factory import build_ingest_pipeline
-from document.rag.components.embedding.mock import MockEmbeddingModel
-from agent_platform.storage.adapters.chroma.vector_adapter import ChromaVectorAdapter
-from document.rag.facades.rag import RAGPortAdapter
-from document.rag.application.indexing.service import IndexService
-from document.rag.config import RagPipelineConfig
-from agent_platform.storage.adapters.memory.async_cache_adapter import AsyncMemoryCacheAdapter
+from contracts.domain.context import RequestContext, acl_allow_all_docs
+from contracts.domain.evidence import SourceType
+from knowledge.rag.application.ingest_factory import build_ingest_pipeline
+from knowledge.rag.components.embedding.mock import MockEmbeddingModel
+from infra.storage.adapters.chroma.vector_adapter import ChromaVectorAdapter
+from knowledge.rag.facades.rag import RAGPortAdapter
+from knowledge.rag.application.indexing.service import IndexService
+from knowledge.rag.config import RagPipelineConfig
+from infra.storage.adapters.memory.async_cache_adapter import AsyncMemoryCacheAdapter
 
 
 class TestRagE2E:
@@ -27,6 +27,7 @@ class TestRagE2E:
             session_id="s1",
             trace_id="tr1",
             channel="test",
+            acl=acl_allow_all_docs(),
         )
 
         config = RagPipelineConfig(collection_name="e2e_agent", enable_cache=False)
@@ -66,6 +67,7 @@ class TestRagE2E:
             session_id="s1",
             trace_id="tr2",
             channel="test",
+            acl=acl_allow_all_docs(),
         )
         config = RagPipelineConfig(collection_name="empty_agent")
         vector = ChromaVectorAdapter(persist_directory=str(tmp_path / "chroma2"))

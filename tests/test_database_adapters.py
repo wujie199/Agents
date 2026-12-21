@@ -2,9 +2,9 @@ import pytest
 import asyncio
 from datetime import datetime
 
-from agent_platform.storage.adapters.postgresql.relational_adapter import PostgreSQLAdapter
-from agent_platform.storage.adapters.mysql.relational_adapter import MySQLAdapter
-from agent_platform.storage.adapters.mongodb.document_adapter import MongoDBAdapter
+from infra.storage.adapters.postgresql.relational_adapter import PostgreSQLAdapter
+from infra.storage.adapters.mysql.relational_adapter import MySQLAdapter
+from infra.storage.adapters.mongodb.document_adapter import MongoDBAdapter
 
 
 class TestPostgreSQLAdapter:

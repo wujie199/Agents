@@ -1,15 +1,15 @@
 import pytest
 
-from core.domain.context import RequestContext
-from core.composition.run_context import RunContext
-from core.composition.tool_dispatch import invoke_tool
-from core.composition.memory_helpers import build_turn_buffer, build_checkpointer
-from agent_platform.tools.adapters.tool_port_adapter import ToolPortAdapter
-from agent_platform.memory.memory_tool_registration import register_memory_tools
-from agent_platform.storage.adapters.sqlite.relational_adapter import (
+from contracts.domain.context import RequestContext
+from contracts.composition.run_context import RunContext
+from contracts.composition.tool_dispatch import invoke_tool
+from contracts.composition.memory_helpers import build_turn_buffer, build_checkpointer
+from infra.tools.adapters.tool_port_adapter import ToolPortAdapter
+from memory.adapters.memory_tool_registration import register_memory_tools
+from infra.storage.adapters.sqlite.relational_adapter import (
     AsyncSQLiteRelationalAdapter,
 )
-from core.ports.skills import SkillExecutionResult
+from contracts.ports.skills import SkillExecutionResult
 
 
 class _FakeMemory:
@@ -27,7 +27,7 @@ class _FakeMemory:
         return f"hit:{query}:{context.session_id}"
 
     async def session_search_detail(self, query, context, limit=5, scope="session"):
-        from core.ports.memory import SessionSearchResult
+        from contracts.ports.memory import SessionSearchResult
 
         return SessionSearchResult(summary=f"detail:{query}", sources=["online"])
 
@@ -43,7 +43,7 @@ class _FakeMemory:
         )
 
     async def resolve_entity(self, mention, context):
-        from core.ports.external_memory import Entity
+        from contracts.ports.external_memory import Entity
 
         if mention == "张三":
             return Entity(

@@ -7,15 +7,15 @@ import asyncio
 import pytest
 from typing import Any, Dict, Optional
 
-from app.agents.middleware import Middleware
-from app.agents.middleware.compose import wrap_node, compose_middlewares
-from app.agents.middleware.tracing import TracingMiddleware
-from app.agents.middleware.request_context import RequestContextMiddleware
-from app.agents.middleware.metrics import MetricsMiddleware
-from app.agents.middleware.logging import LoggingMiddleware
-from app.agents.middleware.policy import PolicyMiddleware
-from app.agents.middleware.privacy import PrivacyMiddleware
-from app.agents.middleware.audit import AuditMiddleware
+from agents.middleware import Middleware
+from agents.middleware.compose import wrap_node, compose_middlewares
+from agents.middleware.tracing import TracingMiddleware
+from agents.middleware.request_context import RequestContextMiddleware
+from agents.middleware.metrics import MetricsMiddleware
+from agents.middleware.logging import LoggingMiddleware
+from agents.middleware.policy import PolicyMiddleware
+from agents.middleware.privacy import PrivacyMiddleware
+from agents.middleware.audit import AuditMiddleware
 
 
 class _SimpleMW:
@@ -121,11 +121,11 @@ class TestTracingMiddleware:
 
     @pytest.mark.asyncio
     async def test_on_enter_starts_observability_span(self):
-        from agent_platform.infrastructure.observability.adapter import (
+        from infra.infrastructure.observability.adapter import (
             ObservabilityPortAdapter,
         )
-        from core.domain.context import RequestContext
-        from core.composition.run_context import RunContext
+        from contracts.domain.context import RequestContext
+        from contracts.composition.run_context import RunContext
 
         obs = ObservabilityPortAdapter(service_name="test-tracing")
         run_ctx = RunContext(
@@ -183,11 +183,11 @@ class TestRequestContextMiddleware:
 class TestMetricsMiddleware:
     @pytest.mark.asyncio
     async def test_records_graph_node_duration(self):
-        from agent_platform.infrastructure.observability.adapter import (
+        from infra.infrastructure.observability.adapter import (
             ObservabilityPortAdapter,
         )
-        from core.domain.context import RequestContext
-        from core.composition.run_context import RunContext
+        from contracts.domain.context import RequestContext
+        from contracts.composition.run_context import RunContext
 
         obs = ObservabilityPortAdapter(service_name="test-metrics")
         run_ctx = RunContext(

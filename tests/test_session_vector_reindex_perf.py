@@ -3,7 +3,7 @@
 import pytest
 from unittest.mock import AsyncMock, MagicMock
 
-from agent_platform.memory.adapters.session_message_vector_index import (
+from memory.adapters.session_message_vector_index import (
     SessionMessageVectorIndex,
 )
 
@@ -58,7 +58,7 @@ async def test_index_messages_batches_embed():
 
 @pytest.mark.asyncio
 async def test_reindex_skips_when_vectors_cover_archive():
-    from agent_platform.memory.adapters.memory_port_adapter import MemoryPortAdapter
+    from memory.adapters.memory_port_adapter import MemoryPortAdapter
 
     memory = MemoryPortAdapter.__new__(MemoryPortAdapter)
     memory._archive_db = MagicMock()

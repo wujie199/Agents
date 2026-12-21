@@ -12,7 +12,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from agent_platform.memory.adapters.l1_langgraph_store_registry import (
+from memory.adapters.l1_langgraph_store_registry import (
     setup_postgres_memory_store,
     teardown_postgres_memory_store,
 )

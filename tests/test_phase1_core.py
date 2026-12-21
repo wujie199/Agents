@@ -1,8 +1,8 @@
 import pytest
-from core.domain.context import RequestContext, ACL
-from core.domain.evidence import EvidenceBundle, Evidence, SourceType, DegradedReason
-from core.domain.task import AgentTask
-from core.composition.factory import (
+from contracts.domain.context import RequestContext, ACL
+from contracts.domain.evidence import EvidenceBundle, Evidence, SourceType, DegradedReason
+from contracts.domain.task import AgentTask
+from contracts.composition.factory import (
     build_test_context,
     build_run_context,
     FakePrivacyPort,

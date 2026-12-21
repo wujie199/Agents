@@ -12,17 +12,17 @@
 ## CLI
 
 ```bash
-python document/query_memory.py skill-search --query 报告 --tenant tenant1
-python document/query_memory.py skill-list --tenant tenant1
-python document/query_memory.py skill-get --skill-id json_section
-python document/query_memory.py skill-run --skill-id json_section --inputs '{"title":"intro"}'
-python document/query_memory.py extract-skill-draft --tenant t1 --title "X" --triggers a --steps '[...]'
-python document/query_memory.py publish-skill --tenant t1 --skill-id my_skill
-python document/query_memory.py deprecate-skill --skill-id example --tenant tenant1
-python document/query_memory.py activate-skill --skill-id example --tenant tenant1
-python document/query_memory.py sync-skills --source-dir skills/source
-python document/query_memory.py skill-runs-list --tenant tenant1 --user user1
-python document/query_memory.py purge-tenant-l3 --tenant tenant1
+python memory/query_memory.py skill-search --query 报告 --tenant tenant1
+python memory/query_memory.py skill-list --tenant tenant1
+python memory/query_memory.py skill-get --skill-id json_section
+python memory/query_memory.py skill-run --skill-id json_section --inputs '{"title":"intro"}'
+python memory/query_memory.py extract-skill-draft --tenant t1 --title "X" --triggers a --steps '[...]'
+python memory/query_memory.py publish-skill --tenant t1 --skill-id my_skill
+python memory/query_memory.py deprecate-skill --skill-id example --tenant tenant1
+python memory/query_memory.py activate-skill --skill-id example --tenant tenant1
+python memory/query_memory.py sync-skills --source-dir skills/source
+python memory/query_memory.py skill-runs-list --tenant tenant1 --user user1
+python memory/query_memory.py purge-tenant-l3 --tenant tenant1
 ```
 
 或：`bash scripts/sync_skills.sh [source_dir]`

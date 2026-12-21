@@ -1,12 +1,12 @@
 """OCR 结构保留清洗与 Step1 FAQ/IR 路径测试。"""
 
-from core.ports.ingest import DocumentFormat, IngestResult, IngestStatus
-from document.rag.application.cleaning_pipeline import apply_ingest_cleaning
-from document.rag.application.chunking.ir_to_structure import units_from_document_ir
-from document.rag.application.chunking.step1_structure import run_step1_structure
-from document.rag.config import RagPipelineConfig
-from document.rag.config.chunk_pipeline import ChunkPipelineConfig
-from document.rag.shared.ocr_ingest_text import rebuild_content_from_document_ir
+from contracts.ports.ingest import DocumentFormat, IngestResult, IngestStatus
+from knowledge.rag.application.cleaning_pipeline import apply_ingest_cleaning
+from knowledge.rag.application.chunking.ir_to_structure import units_from_document_ir
+from knowledge.rag.application.chunking.step1_structure import run_step1_structure
+from knowledge.rag.config import RagPipelineConfig
+from knowledge.rag.config.chunk_pipeline import ChunkPipelineConfig
+from knowledge.rag.shared.ocr_ingest_text import rebuild_content_from_document_ir
 
 
 SAMPLE_IR = {

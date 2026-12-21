@@ -3,14 +3,14 @@
 
 from __future__ import annotations
 
-from core.domain.context import RequestContext
-from core.ports.memory import MemoryDelta
+from contracts.domain.context import RequestContext
+from contracts.ports.memory import MemoryDelta
 
-from agent_platform.memory.adapters.hot_memory_langgraph_store_adapter import (
+from memory.adapters.hot_memory_langgraph_store_adapter import (
     HotMemoryLangGraphStoreAdapter,
     build_langgraph_memory_store,
 )
-from core.composition.memory_helpers import build_hot_memory
+from contracts.composition.memory_helpers import build_hot_memory
 
 
 def test_langgraph_store_compose_and_apply_delta():

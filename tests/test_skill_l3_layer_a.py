@@ -3,13 +3,13 @@ from pathlib import Path
 
 import pytest
 
-from core.domain.context import RequestContext
-from core.composition.run_context import RunContext
-from agent_platform.infrastructure.skills.adapter import SimpleSkillAdapter
-from agent_platform.memory.adapters.skill_memory_adapter import SkillMemoryAdapter
-from agent_platform.memory.adapters.skill_meta_store import SkillMetaStore
-from agent_platform.tools.adapters.tool_port_adapter import ToolPortAdapter
-from agent_platform.storage.adapters.sqlite.relational_adapter import (
+from contracts.domain.context import RequestContext
+from contracts.composition.run_context import RunContext
+from infra.infrastructure.skills.adapter import SimpleSkillAdapter
+from memory.adapters.skill_memory_adapter import SkillMemoryAdapter
+from memory.adapters.skill_meta_store import SkillMetaStore
+from infra.tools.adapters.tool_port_adapter import ToolPortAdapter
+from infra.storage.adapters.sqlite.relational_adapter import (
     AsyncSQLiteRelationalAdapter,
 )
 
@@ -156,7 +156,7 @@ async def test_list_skill_runs_and_purge_tenant(tmp_path):
     sm._meta.save("demo", {"usage_count": 1}, tenant_id="tenant1")
     sm.extract_draft("tenant1", "Draft", ["d"], [{"action": "x", "tool": None}])
     tools = ToolPortAdapter(config_path="config/tools.yml")
-    from agent_platform.memory.memory_tool_registration import register_memory_tools
+    from memory.adapters.memory_tool_registration import register_memory_tools
 
     class _Mem:
         async def skill_search(self, *a, **k):

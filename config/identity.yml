@@ -1,0 +1,34 @@
+# 身份与文档 ACL（RAG）
+#
+# - allow_all_docs: true  → 通过 doc_id 检查（租户内）
+# - doc_ids: [id1, id2]   → 仅白名单
+# - doc_ids: ["*"]        → 等同 allow_all_docs
+# - 已登记但未配 doc_ids/allow_all → 默认可读本人上传（owner_user_id）
+# - 未在表中登记的用户 → 同上（acl.unregistered_own_docs，默认 true）
+# - users 整表缺失时：看 acl.unconfigured_allow_all_docs（开发默认 true）
+# - cross_user_docs: true → 可读他人上传；默认 false 仅本人
+# - 无归属文档默认拒绝（除非 cross_user_docs）
+#
+# 生产可设 unregistered_own_docs: false 恢复「未登记不可读」。
+
+acl:
+  unconfigured_allow_all_docs: true
+  unregistered_own_docs: true
+
+tenants:
+  tenant1: {}
+  default: {}
+
+users:
+  tenant1:
+    user1:
+      allow_all_docs: true
+      # 默认不跨用户；需要管理员视角时设 cross_user_docs: true
+    user2:
+      allow_all_docs: true
+    admin:
+      allow_all_docs: true
+      cross_user_docs: true
+  default:
+    default:
+      allow_all_docs: true

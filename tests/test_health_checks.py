@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.api.health_checks import run_health_checks
-from app.api.rate_limit import _resolve_rate_limit_redis_url
+from interfaces.api.health_checks import run_health_checks
+from interfaces.api.rate_limit import _resolve_rate_limit_redis_url
 
 
 @pytest.mark.asyncio
