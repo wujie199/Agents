@@ -12,7 +12,7 @@ from typing import Any
 _AGENT_LOG = Path(
     os.environ.get(
         "AGENT_DEBUG_LOG",
-        str(Path(__file__).resolve().parents[2] / ".cursor" / "agent-debug.log"),
+        str(Path(__file__).resolve().parents[2] / "var" / "log" / "agent-debug.log"),
     )
 )
 _SESSION_ID = os.environ.get("AGENT_DEBUG_SESSION", "agent")

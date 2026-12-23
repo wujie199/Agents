@@ -145,54 +145,29 @@ async def confirm_pending_l1(
     *,
     chat_cfg: Any = None,
 ) -> int:
-    """确认 pending L1 记忆，写入前检查冲突。
+    """确认 pending L1 记忆，写入前按策略检查冲突。
 
-    Args:
-        ctx: RunContext
-        chat_cfg: ChatAgentConfig（用于冲突策略，默认自动加载）
+    冲突策略交由 MemoryPort 在应用前裁决：keep_old / 低置信 ask_user
+    保留旧值，不再无条件覆盖。
     """
     memory = ctx.require_memory()
     confirmer = getattr(memory, "confirm_pending_deltas", None)
     if confirmer is None:
         return 0
 
-    # ── 冲突检测：确认前检查 pending 与现有 L1 是否冲突 ──
+    from orchestration.chat.chat_config import load_chat_config
+
+    cfg = chat_cfg or load_chat_config()
+    strategy = getattr(cfg, "l1_conflict_strategy", None)
+    min_conf = float(getattr(cfg, "l1_auto_write_confidence_min", 0.9) or 0.9)
     try:
-        pending = list_pending_l1_deltas(ctx)
-        if pending:
-            snap = memory.compose_prompt_snapshot(ctx.request)
-            existing_facts: dict[str, str] = {}
-            for line in (snap.memory_text or "").split("\n"):
-                line = line.strip()
-                if ": " in line:
-                    k, v = line.split(": ", 1)
-                    existing_facts[k.strip()] = v.strip()
-
-            from memory.application.conflict_detector import (
-                check_l1_write_conflicts,
-                ConflictStrategy,
-            )
-            from orchestration.chat.chat_config import load_chat_config
-
-            cfg = chat_cfg or load_chat_config()
-            records = check_l1_write_conflicts(
-                existing_facts,
-                [{"key": d.get("key"), "value": d.get("value")} for d in pending],
-                strategy=ConflictStrategy(cfg.l1_conflict_strategy),
-                l1_auto_write_confidence_min=cfg.l1_auto_write_confidence_min,
-            )
-            conflicts = [r for r in records if r.needs_hitl and r.resolved_value != (r.new_value or "")]
-            if conflicts:
-                import logging
-                logging.getLogger(__name__).warning(
-                    "confirm_pending_l1: %d conflicts detected, keeping old values for: %s",
-                    len(conflicts),
-                    [c.key for c in conflicts],
-                )
-    except Exception:
-        pass
-
-    n = await confirmer(ctx.request)
+        n = await confirmer(
+            ctx.request,
+            conflict_strategy=strategy,
+            l1_auto_write_confidence_min=min_conf,
+        )
+    except TypeError:
+        n = await confirmer(ctx.request)
     record_l1_confirm(ctx, n)
     return n
 

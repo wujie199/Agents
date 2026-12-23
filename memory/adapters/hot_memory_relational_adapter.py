@@ -7,6 +7,7 @@ import asyncio
 import concurrent.futures
 import json
 import logging
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -40,6 +41,8 @@ class HotMemoryRelationalAdapter:
         self._db = archive_db
         self._hot_memory_max = hot_memory_max_chars
         self._user_memory_max = user_memory_max_chars
+        self._is_file_backed = False
+        self._use_file_lock = False
         self._logger = logging.getLogger(__name__)
         self._memory_cache: Dict[str, str] = {}
         self._user_cache: Dict[str, str] = {}
@@ -88,6 +91,79 @@ class HotMemoryRelationalAdapter:
             )
         )
         self._user_cache[f"{tenant_id}:{user_id}"] = content
+
+    def read_raw_target(self, tenant_id: str, user_id: str, target: str) -> str:
+        if target == "memory":
+            content = _run_async(self._db.get_hot_memory_doc(tenant_id, "memory")) or ""
+            self._memory_cache[tenant_id] = content
+            return content
+        content = (
+            _run_async(self._db.get_hot_memory_doc(tenant_id, "user", user_id)) or ""
+        )
+        self._user_cache[f"{tenant_id}:{user_id}"] = content
+        return content
+
+    def lock_target(self, tenant_id: str, user_id: str, target: str):
+        return nullcontext()
+
+    def backup_if_drift(
+        self,
+        tenant_id: str,
+        user_id: str,
+        target: str,
+        raw: str,
+        *,
+        char_limit: int,
+    ) -> Optional[str]:
+        return None
+
+    def write_raw_target(
+        self, tenant_id: str, user_id: str, target: str, content: str
+    ) -> None:
+        if target == "memory":
+            self._save_memory(tenant_id, content)
+        else:
+            self._save_user(tenant_id, user_id, content)
+
+    def read_pending_ops(self, tenant_id: str, user_id: str) -> str:
+        return (
+            _run_async(self._db.get_hot_memory_doc(tenant_id, "pending_ops", user_id))
+            or ""
+        )
+
+    def write_pending_ops(self, tenant_id: str, user_id: str, text: str) -> None:
+        if not text:
+            _run_async(
+                self._db.delete_hot_memory_doc(tenant_id, "pending_ops", user_id)
+            )
+            return
+        _run_async(
+            self._db.upsert_hot_memory_doc(
+                tenant_id, "pending_ops", text, user_id=user_id
+            )
+        )
+
+    def replace_pending_deltas(
+        self, tenant_id: str, user_id: str, deltas: List[MemoryDelta]
+    ) -> None:
+        if not deltas:
+            _run_async(self._db.delete_hot_memory_doc(tenant_id, "pending", user_id))
+            return
+        lines = [
+            json.dumps(
+                {"key": d.key, "value": d.value, "source": d.source},
+                ensure_ascii=False,
+            )
+            for d in deltas
+        ]
+        _run_async(
+            self._db.upsert_hot_memory_doc(
+                tenant_id,
+                "pending",
+                "\n".join(lines) + "\n",
+                user_id=user_id,
+            )
+        )
 
     def compose_snapshot(self, context: RequestContext) -> PromptMemorySnapshot:
         memory_content = self.truncate(
@@ -141,7 +217,7 @@ class HotMemoryRelationalAdapter:
             self._save_user(
                 tenant_id,
                 user_id,
-                self.truncate("\n".join(new_lines), self._user_memory_max * 2),
+                self.truncate("\n".join(new_lines), self._user_memory_max),
             )
         return removed
 
@@ -161,7 +237,7 @@ class HotMemoryRelationalAdapter:
         self._save_user(
             tenant_id,
             user_id,
-            self.truncate(new_content, self._user_memory_max * 2),
+            self.truncate(new_content, self._user_memory_max),
         )
         return changes
 
@@ -173,7 +249,7 @@ class HotMemoryRelationalAdapter:
             )
             self._save_memory(
                 tenant_id,
-                self.truncate(new_content, self._hot_memory_max * 2),
+                self.truncate(new_content, self._hot_memory_max),
             )
         elif delta.source in ("user", "external"):
             current = self._load_user(tenant_id, user_id)
@@ -183,7 +259,7 @@ class HotMemoryRelationalAdapter:
             self._save_user(
                 tenant_id,
                 user_id,
-                self.truncate(new_content, self._user_memory_max * 2),
+                self.truncate(new_content, self._user_memory_max),
             )
         else:
             self._logger.warning("Unknown memory source: %s", delta.source)
@@ -253,6 +329,7 @@ class HotMemoryRelationalAdapter:
     def clear_user(self, tenant_id: str, user_id: str) -> None:
         _run_async(self._db.delete_hot_memory_doc(tenant_id, "user", user_id))
         _run_async(self._db.delete_hot_memory_doc(tenant_id, "pending", user_id))
+        _run_async(self._db.delete_hot_memory_doc(tenant_id, "pending_ops", user_id))
         self.invalidate_cache(tenant_id, user_id)
 
     def invalidate_cache(

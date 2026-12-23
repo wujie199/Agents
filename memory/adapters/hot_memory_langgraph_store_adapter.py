@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 
 _MEMORY_NS = "memory"
 _PENDING_NS = "memory_pending"
+_PENDING_OPS_NS = "memory_pending_ops"
 
 
 def _memory_namespace(tenant_id: str) -> tuple[str, ...]:
@@ -24,6 +25,10 @@ def _memory_namespace(tenant_id: str) -> tuple[str, ...]:
 
 def _pending_namespace(tenant_id: str) -> tuple[str, ...]:
     return (_PENDING_NS, tenant_id)
+
+
+def _pending_ops_namespace(tenant_id: str) -> tuple[str, ...]:
+    return (_PENDING_OPS_NS, tenant_id)
 
 
 class HotMemoryLangGraphStoreAdapter(HotMemoryFileAdapter):
@@ -44,6 +49,7 @@ class HotMemoryLangGraphStoreAdapter(HotMemoryFileAdapter):
         self._hot_memory_max = hot_memory_max_chars
         self._user_memory_max = user_memory_max_chars
         self._use_file_lock = False
+        self._is_file_backed = False
         self._logger = logging.getLogger(__name__)
         self._memory_cache: dict[str, str] = {}
         self._user_cache: dict[str, str] = {}
@@ -92,6 +98,51 @@ class HotMemoryLangGraphStoreAdapter(HotMemoryFileAdapter):
     def _save_user(self, tenant_id: str, user_id: str, content: str) -> None:
         self._store_put(_memory_namespace(tenant_id), user_id, content)
         self._user_cache[f"{tenant_id}:{user_id}"] = content
+
+    def read_raw_target(self, tenant_id: str, user_id: str, target: str) -> str:
+        if target == "memory":
+            content = self._store_get(_memory_namespace(tenant_id), "global")
+            self._memory_cache[tenant_id] = content
+            return content
+        content = self._store_get(_memory_namespace(tenant_id), user_id)
+        self._user_cache[f"{tenant_id}:{user_id}"] = content
+        return content
+
+    def write_raw_target(
+        self, tenant_id: str, user_id: str, target: str, content: str
+    ) -> None:
+        if target == "memory":
+            self._save_memory(tenant_id, content)
+        else:
+            self._save_user(tenant_id, user_id, content)
+
+    def read_pending_ops(self, tenant_id: str, user_id: str) -> str:
+        return self._store_get(_pending_ops_namespace(tenant_id), user_id)
+
+    def write_pending_ops(self, tenant_id: str, user_id: str, text: str) -> None:
+        self._store_put(_pending_ops_namespace(tenant_id), user_id, text)
+
+    def replace_pending_deltas(
+        self, tenant_id: str, user_id: str, deltas: List[MemoryDelta]
+    ) -> None:
+        if not deltas:
+            self._store_put(_pending_namespace(tenant_id), user_id, "")
+            return
+        payload = [
+            {"key": d.key, "value": d.value, "source": d.source}
+            for d in deltas
+        ]
+        self._store_put(
+            _pending_namespace(tenant_id),
+            user_id,
+            json.dumps({"deltas": payload}, ensure_ascii=False),
+        )
+
+    def clear_user(self, tenant_id: str, user_id: str) -> None:
+        self._store_put(_memory_namespace(tenant_id), user_id, "")
+        self._store_put(_pending_namespace(tenant_id), user_id, "")
+        self._store_put(_pending_ops_namespace(tenant_id), user_id, "")
+        self.invalidate_cache(tenant_id, user_id)
 
     def get_raw_memory(self, tenant_id: str) -> str:
         return self._load_memory(tenant_id)
@@ -154,7 +205,7 @@ class HotMemoryLangGraphStoreAdapter(HotMemoryFileAdapter):
         self, tenant_id: str, user_id: str
     ) -> List[MemoryDelta]:
         deltas = self.list_pending_deltas(tenant_id, user_id)
-        self._store_put(_pending_namespace(tenant_id), user_id, "")
+        self.replace_pending_deltas(tenant_id, user_id, [])
         return deltas
 
     def purge_user_pending(self, tenant_id: str, user_id: str) -> None:

@@ -46,6 +46,9 @@ class ChatGraphState(ChatGraphStateRequired, total=False):
     pending_memory_delta: list[PendingMemoryDeltaDict]
     l0_applied: bool
     memory_path: MemoryPath
+    # Checkpoint 归属标识：rehydrate 前校验，防止跨用户恢复工作记忆。
+    tenant_id: str
+    user_id: str
 
 
 def resolve_memory_path(chat_cfg: ChatAgentConfig) -> MemoryPath:
@@ -184,6 +187,8 @@ def build_prepare_state_patch(
         "pending_memory_delta": wm.get("pending_memory_delta") or [],
         "memory_path": resolve_memory_path(chat_cfg),
         "l0_applied": False,
+        "tenant_id": ctx.request.tenant_id,
+        "user_id": ctx.request.user_id,
     }
 
 
@@ -240,12 +245,29 @@ def update_graph_memory_snapshot(ctx: RunContext, **fields: Any) -> None:
     store_graph_memory_snapshot(ctx, fields)
 
 
+def _checkpoint_owner_matches(ctx: RunContext, state: dict[str, Any]) -> bool:
+    """Checkpoint 归属校验：state 带归属字段时必须与当前请求一致。
+
+    旧状态可能不含归属字段（向后兼容），此类状态放行；带归属字段的
+    新状态若与当前 tenant/user 不一致则拒绝恢复，防止跨用户污染。
+    """
+    state_tenant = str(state.get("tenant_id") or "").strip()
+    if state_tenant and state_tenant != ctx.request.tenant_id:
+        return False
+    state_user = str(state.get("user_id") or "").strip()
+    if state_user and state_user != ctx.request.user_id:
+        return False
+    return True
+
+
 def rehydrate_working_memory_to_ctx(
     ctx: RunContext,
     state: dict[str, Any] | None,
 ) -> None:
     """Checkpointer 恢复：将 GraphState 工作记忆写回 ctx.extra。"""
     if not state:
+        return
+    if not _checkpoint_owner_matches(ctx, state):
         return
     extra = getattr(ctx, "extra", None)
     if not isinstance(extra, dict):

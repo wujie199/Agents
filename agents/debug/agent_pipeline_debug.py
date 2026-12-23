@@ -12,7 +12,7 @@ from typing import Any
 _LOG = Path(
     os.environ.get(
         "MEMORY_DEBUG_LOG",
-        str(Path(__file__).resolve().parents[2] / ".cursor" / "memory_runtime.ndjson"),
+        str(Path(__file__).resolve().parents[2] / "var" / "log" / "memory_runtime.ndjson"),
     )
 )
 _SESSION = os.environ.get("MEMORY_DEBUG_SESSION", "default")

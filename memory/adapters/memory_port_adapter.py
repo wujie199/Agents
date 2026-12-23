@@ -157,7 +157,7 @@ class MemoryPortAdapter:
                 store_dir=store_dir,
                 memory_char_limit=hot_memory_max_chars,
                 user_char_limit=user_memory_max_chars,
-                use_file_lock=self._hot._use_file_lock,
+                use_file_lock=bool(getattr(self._hot, "_use_file_lock", False)),
                 on_memory_write=self._on_memory_write,
                 hot_adapter=self._hot,
             )
@@ -331,11 +331,7 @@ class MemoryPortAdapter:
             memory_tool_applied = sum(
                 1 for r in results if r.get("success")
             )
-        pending = self._hot.flush_pending_deltas(
-            context.tenant_id, context.user_id
-        )
-        for delta in pending:
-            await self.apply_memory_delta(context, delta)
+        pending_applied = await self._apply_pending_queue_safely(context)
 
         l4_changes: List[dict] = []
         if self._external_merge_on_finalize:
@@ -364,7 +360,7 @@ class MemoryPortAdapter:
             if callable(on_end):
                 skill_end = await on_end(context)
         return {
-            "pending_applied": len(pending),
+            "pending_applied": pending_applied,
             "memory_tool_applied": memory_tool_applied,
             "l4_merged": len(l4_changes),
             "l4_keys": [str(c.get("key") or "") for c in l4_changes if c.get("key")],
@@ -404,15 +400,111 @@ class MemoryPortAdapter:
         await self._archive_db.end_session(context.session_id, status=status)
         return summary
 
-    async def confirm_pending_deltas(self, context: RequestContext) -> int:
-        pending = self._hot.flush_pending_deltas(
-            context.tenant_id, context.user_id
-        )
+    def get_user_l1_facts(self, context: RequestContext) -> dict[str, str]:
+        """读取当前 USER L1 的 key→value 事实（用于冲突检测）。"""
+        reader = getattr(self._hot, "read_raw_target", None)
+        if callable(reader):
+            raw = reader(context.tenant_id, context.user_id, "user")
+        else:
+            raw = self._hot.get_raw_user(context.tenant_id, context.user_id)
+        facts: dict[str, str] = {}
+        for line in (raw or "").splitlines():
+            parsed = HotMemoryFileAdapter._parse_kv_line(line)
+            if parsed is not None:
+                facts[parsed[0]] = parsed[1]
+        return facts
+
+    async def _apply_pending_queue_safely(self, context: RequestContext) -> int:
+        """逐条应用 pending，失败时保留未处理项，避免先删后写丢数据。"""
+        tenant_id = context.tenant_id
+        user_id = context.user_id
+        pending = self._hot.list_pending_deltas(tenant_id, user_id)
+        if not pending:
+            return 0
+        remaining = list(pending)
+        applied = 0
         for delta in pending:
-            await self.apply_memory_delta(context, delta)
-        if pending:
+            try:
+                await self.apply_memory_delta(context, delta)
+            except Exception:
+                self._logger.exception(
+                    "Pending L1 apply failed key=%s; keeping %d queued",
+                    delta.key,
+                    len(remaining),
+                )
+                self._hot.replace_pending_deltas(tenant_id, user_id, remaining)
+                break
+            applied += 1
+            remaining.pop(0)
+            self._hot.replace_pending_deltas(tenant_id, user_id, remaining)
+        if applied:
             self._frozen_snapshots.pop(self._session_snapshot_key(context), None)
-        return len(pending)
+        return applied
+
+    async def confirm_pending_deltas(
+        self,
+        context: RequestContext,
+        *,
+        conflict_strategy: Optional[str] = None,
+        l1_auto_write_confidence_min: float = 0.9,
+    ) -> int:
+        tenant_id = context.tenant_id
+        user_id = context.user_id
+        pending = self._hot.list_pending_deltas(tenant_id, user_id)
+        if not pending:
+            return 0
+        if conflict_strategy:
+            from memory.application.conflict_detector import (
+                compute_confidence,
+                is_values_conflicting,
+                resolve_conflict,
+            )
+
+            existing = self.get_user_l1_facts(context)
+            allowed = []
+            for delta in pending:
+                old_value = existing.get(delta.key, "")
+                record = resolve_conflict(
+                    delta.key,
+                    old_value,
+                    delta.value,
+                    conflict_strategy,  # type: ignore[arg-type]
+                    new_confidence=compute_confidence(delta.key, delta.value),
+                    l1_auto_write_confidence_min=l1_auto_write_confidence_min,
+                )
+                if is_values_conflicting(old_value, delta.value) and (
+                    record.resolved_value != delta.value
+                ):
+                    self._logger.warning(
+                        "confirm_pending_deltas: conflict key=%s strategy=%s; keeping old value",
+                        delta.key,
+                        conflict_strategy,
+                    )
+                    continue
+                allowed.append(delta)
+            pending = allowed
+            self._hot.replace_pending_deltas(tenant_id, user_id, pending)
+            if not pending:
+                return 0
+        remaining = list(pending)
+        applied = 0
+        for delta in pending:
+            try:
+                await self.apply_memory_delta(context, delta)
+            except Exception:
+                self._logger.exception(
+                    "confirm_pending_deltas: apply failed key=%s; keeping %d queued",
+                    delta.key,
+                    len(remaining),
+                )
+                self._hot.replace_pending_deltas(tenant_id, user_id, remaining)
+                break
+            applied += 1
+            remaining.pop(0)
+            self._hot.replace_pending_deltas(tenant_id, user_id, remaining)
+        if applied:
+            self._frozen_snapshots.pop(self._session_snapshot_key(context), None)
+        return applied
 
     @staticmethod
     def _message_id(context: RequestContext, turn: TurnRecord) -> str:
@@ -615,20 +707,57 @@ class MemoryPortAdapter:
         context: RequestContext,
         delta: MemoryDelta,
         require_hitl: bool = True,
-    ) -> None:
+        *,
+        conflict_strategy: Optional[str] = None,
+        l1_auto_write_confidence_min: float = 0.9,
+    ) -> dict[str, Any]:
         from agents.context_builder import is_allowed_l1_value
 
         if not is_allowed_l1_value(delta.key, delta.value):
             self._logger.warning(
                 "Rejected pending L1 key=%s (value not allowed)", delta.key
             )
-            return
+            return {"success": False, "skipped": True, "reason": "value_not_allowed"}
+        if conflict_strategy and delta.source in ("user", "external"):
+            from memory.application.conflict_detector import (
+                compute_confidence,
+                is_values_conflicting,
+                resolve_conflict,
+            )
+
+            old_value = self.get_user_l1_facts(context).get(delta.key, "")
+            record = resolve_conflict(
+                delta.key,
+                old_value,
+                delta.value,
+                conflict_strategy,  # type: ignore[arg-type]
+                new_confidence=compute_confidence(delta.key, delta.value),
+                l1_auto_write_confidence_min=l1_auto_write_confidence_min,
+            )
+            if is_values_conflicting(old_value, delta.value):
+                if conflict_strategy == "keep_old":
+                    return {
+                        "success": False,
+                        "skipped": True,
+                        "reason": "keep_old",
+                        "old": old_value,
+                        "new": delta.value,
+                    }
+                if record.resolved_value != delta.value and not require_hitl:
+                    return {
+                        "success": False,
+                        "skipped": True,
+                        "reason": "conflict_keep_old",
+                        "old": old_value,
+                        "new": delta.value,
+                    }
         if require_hitl:
             self._hot.queue_pending_delta(
                 context.tenant_id, context.user_id, delta
             )
-            return
+            return {"success": True, "staged": True, "conflict": bool(conflict_strategy)}
         await self.apply_memory_delta(context, delta)
+        return {"success": True, "applied": True}
 
     async def _cache_get(self, key: str) -> Optional[str]:
         if self._cache is None:
@@ -816,13 +945,17 @@ class MemoryPortAdapter:
         if self._cold_archive is None or not self._session_search_cold_fallback:
             return []
         try:
-            return await self._cold_archive.search_cold_archives(
+            rows = await self._cold_archive.search_cold_archives(
                 query,
                 context.tenant_id,
                 context.user_id,
                 session_id=session_id,
                 limit=limit,
             )
+            for row in rows:
+                if isinstance(row, dict):
+                    row.setdefault("source", "cold")
+            return rows
         except Exception as e:
             self._logger.warning("Cold archive search failed: %s", e)
             return []
@@ -1127,6 +1260,15 @@ class MemoryPortAdapter:
     ) -> str:
         if self._archive_db is None:
             return '{"error":"Archive search not available"}'
+
+        async def _discover_full(query_text: str, lim: int) -> List[dict]:
+            return await self._search_archive_messages(
+                query_text,
+                context,
+                session_id=None,
+                limit=lim,
+            )
+
         return await run_session_search_mode(
             self._archive_db,
             mode=mode,
@@ -1138,6 +1280,9 @@ class MemoryPortAdapter:
             before=before,
             after=after,
             session_link=session_link,
+            discover_searcher=_discover_full if mode == "discovery" else None,
+            time_decay_enabled=self._time_decay_enabled,
+            time_decay_half_life_days=self._time_decay_half_life_days,
         )
 
     async def session_search(
@@ -1669,6 +1814,7 @@ class MemoryPortAdapter:
             "cold_archives_deleted": 0,
             "rag_documents_deleted": 0,
             "rag_delete_errors": 0,
+            "checkpoints_deleted": 0,
         }
 
         l4_keys: List[str] = []
@@ -1683,6 +1829,16 @@ class MemoryPortAdapter:
             summary["messages_anonymized"] = await self._archive_db.anonymize_user_data(
                 tenant_id, user_id
             )
+            try:
+                from memory.adapters.relational_checkpointer_adapter import (
+                    RelationalCheckpointerAdapter,
+                )
+
+                summary["checkpoints_deleted"] = await RelationalCheckpointerAdapter(
+                    self._archive_db
+                ).purge_user(tenant_id, user_id)
+            except Exception as e:
+                self._logger.warning("Checkpoint purge for user failed: %s", e)
         if self._cold_archive is not None:
             try:
                 summary["cold_archives_deleted"] = (

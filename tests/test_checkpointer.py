@@ -46,7 +46,7 @@ async def test_end_agent_session_saves_checkpoint(tmp_path):
         checkpoint_state={"done": True, "node": "finalize"},
     )
 
-    loaded = await checkpointer.load("sess-cp", "tenant1")
+    loaded = await checkpointer.load(ctx.request.checkpoint_thread_id, "tenant1")
     assert loaded["state"]["done"] is True
     assert loaded["state"]["memory_snapshot_hash"] == "snap-hash"
     assert memory.last_status == "closed"
@@ -86,6 +86,42 @@ async def test_end_agent_session_default_checkpoint_state(tmp_path):
         ctx,
         chat_cfg=ChatAgentConfig(enable_l1_extract_on_finalize=False),
     )
-    loaded = await checkpointer.load("sess-auto", "t1")
+    loaded = await checkpointer.load(ctx.request.checkpoint_thread_id, "t1")
     assert loaded["state"]["memory_snapshot_hash"] == "auto-hash"
     assert loaded["state"]["session_id"] == "sess-auto"
+
+
+@pytest.mark.asyncio
+async def test_purge_user_deletes_only_that_users_checkpoints(tmp_path):
+    db = AsyncSQLiteRelationalAdapter(
+        db_path=str(tmp_path / "archive.db"), pool_size=2
+    )
+    checkpointer = RelationalCheckpointerAdapter(db)
+    req_u1 = RequestContext(
+        tenant_id="t1", user_id="u1", session_id="same", trace_id="tr", channel="test"
+    )
+    req_u2 = RequestContext(
+        tenant_id="t1", user_id="u2", session_id="same", trace_id="tr", channel="test"
+    )
+    req_t2 = RequestContext(
+        tenant_id="t2", user_id="u1", session_id="same", trace_id="tr", channel="test"
+    )
+    try:
+        await checkpointer.save(
+            req_u1.checkpoint_thread_id, "t1", {"v": 1}, session_id="same"
+        )
+        await checkpointer.save(
+            req_u2.checkpoint_thread_id, "t1", {"v": 2}, session_id="same"
+        )
+        await checkpointer.save(
+            req_t2.checkpoint_thread_id, "t2", {"v": 3}, session_id="same"
+        )
+        assert await checkpointer.load(req_u1.checkpoint_thread_id, "t1") is not None
+
+        deleted = await checkpointer.purge_user("t1", "u1")
+        assert deleted == 1
+        assert await checkpointer.load(req_u1.checkpoint_thread_id, "t1") is None
+        assert await checkpointer.load(req_u2.checkpoint_thread_id, "t1") is not None
+        assert await checkpointer.load(req_t2.checkpoint_thread_id, "t2") is not None
+    finally:
+        await db.close()

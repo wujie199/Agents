@@ -1,5 +1,4 @@
 import asyncio
-import hashlib
 import json
 from typing import Optional, List, Dict, Any
 import logging
@@ -23,6 +22,9 @@ from knowledge.rag.application.retrieval.helpers import (
     cache_set,
     check_acl,
     vector_similarity_search,
+)
+from knowledge.rag.pipelines.retrieval_pipeline import (
+    get_cache_key as build_cache_key,
 )
 from knowledge.rag.application.indexing.document_store import RagDocumentStore
 from knowledge.rag.application.retrieval.rerank_utils import apply_rerank
@@ -114,7 +116,7 @@ class RetrievalRouter:
         queries = await self._rewrite_queries(query)
 
         if plan.cache_policy != "no_cache":
-            cache_key = self._get_cache_key(queries, context.tenant_id)
+            cache_key = self._get_cache_key(queries, context, plan)
             cached = await self._get_from_cache(cache_key)
             if cached is not None and not cached.empty:
                 self._logger.debug("Cache hit, returning cached results")
@@ -152,7 +154,7 @@ class RetrievalRouter:
             )
 
         if plan.cache_policy == "read_through" and not bundle.empty:
-            cache_key = self._get_cache_key(queries, context.tenant_id)
+            cache_key = self._get_cache_key(queries, context, plan)
             await self._set_cache(cache_key, bundle)
 
         return bundle
@@ -249,7 +251,7 @@ class RetrievalRouter:
         classification: ClassificationResult
     ) -> List[Evidence]:
         if backend == BackendType.REDIS_CACHE:
-            return await self._retrieve_from_cache(query, context)
+            return await self._retrieve_from_cache(query, context, plan)
         
         elif backend == BackendType.VECTOR:
             return await self._retrieve_from_vector(query, plan, context)
@@ -285,6 +287,7 @@ class RetrievalRouter:
                 plan.top_k * 2,
                 context.tenant_id,
                 context.acl,
+                user_id=context.user_id,
             )
             return hits
         except (RuntimeError, ConnectionError, TimeoutError, OSError, ValueError) as e:
@@ -446,13 +449,14 @@ class RetrievalRouter:
     async def _retrieve_from_cache(
         self,
         query: str,
-        context: RequestContext
+        context: RequestContext,
+        plan: Optional[RetrievalPlan] = None,
     ) -> List[Evidence]:
         if not self._enable_cache or self._cache_port is None:
             return []
         
         try:
-            cache_key = self._get_cache_key(query, context.tenant_id)
+            cache_key = self._get_cache_key(query, context, plan)
             cached = await self._get_from_cache(cache_key)
             
             if cached and not cached.empty:
@@ -498,13 +502,29 @@ class RetrievalRouter:
         cfg = self._embedding_cfg or EmbeddingConfig()
         return await get_embedding(text, self._embedding_model, embedding_cfg=cfg)
     
-    def _get_cache_key(self, queries: Any, tenant_id: str) -> str:
+    def _get_cache_key(
+        self,
+        queries: Any,
+        context: RequestContext,
+        plan: Optional[RetrievalPlan] = None,
+    ) -> str:
         if isinstance(queries, list):
             payload = "|".join(sorted(queries))
         else:
             payload = str(queries)
-        query_hash = hashlib.sha256(payload.encode()).hexdigest()[:16]
-        return f"{tenant_id}:rag:qc:{query_hash}"
+        plan_dict: Dict[str, Any] = {
+            "path": "router",
+            "collection": self._collection,
+        }
+        if plan is not None and hasattr(plan, "to_dict"):
+            plan_dict.update(plan.to_dict())
+        return build_cache_key(
+            payload,
+            context.tenant_id,
+            user_id=context.user_id,
+            acl=context.acl,
+            plan=plan_dict,
+        )
     
     async def _get_from_cache(self, key: str) -> Optional[EvidenceBundle]:
         if not self._enable_cache or self._cache_port is None:

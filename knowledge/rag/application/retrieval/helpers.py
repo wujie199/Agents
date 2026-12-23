@@ -101,6 +101,8 @@ async def vector_similarity_search(
     top_k: int,
     tenant_id: str,
     acl: Any,
+    *,
+    user_id: Optional[str] = None,
 ) -> List[Evidence]:
     results = await asyncio.to_thread(
         vector_port.similarity_search,
@@ -113,6 +115,8 @@ async def vector_similarity_search(
     for r in results:
         meta = r.metadata or {}
         if not check_acl(meta, acl):
+            continue
+        if user_id is not None and not check_owner(meta, acl, user_id):
             continue
         evidences.append(
             Evidence(

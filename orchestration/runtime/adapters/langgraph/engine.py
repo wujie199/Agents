@@ -26,7 +26,7 @@ class LangGraphRuntime:
         extra: Optional[dict] = None,
     ) -> dict:
         configurable = {
-            "thread_id": ctx.request.session_id,
+            "thread_id": ctx.request.checkpoint_thread_id,
             "run_ctx": ctx,
             "enable_rag": enable_rag,
         }

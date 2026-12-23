@@ -154,7 +154,7 @@ async def end_agent_session(
 
     if ctx.checkpointer is not None:
         await ctx.checkpointer.save(
-            thread_id=ctx.request.session_id,
+            thread_id=ctx.request.checkpoint_thread_id,
             tenant_id=ctx.request.tenant_id,
             state=cp_state,
             session_id=ctx.request.session_id,

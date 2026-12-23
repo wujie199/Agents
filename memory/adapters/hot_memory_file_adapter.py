@@ -1,8 +1,9 @@
 import hashlib
 import json
 import logging
+from contextlib import nullcontext
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from contracts.domain.context import RequestContext
 from contracts.ports.memory import MemoryDelta, PromptMemorySnapshot
@@ -26,6 +27,7 @@ class HotMemoryFileAdapter:
         self._hot_memory_max = hot_memory_max_chars
         self._user_memory_max = user_memory_max_chars
         self._use_file_lock = use_file_lock
+        self._is_file_backed = True
         self._logger = logging.getLogger(__name__)
 
         self._memory_cache: Dict[str, str] = {}
@@ -96,15 +98,104 @@ class HotMemoryFileAdapter:
         self._atomic_write(path, content, use_file_lock=self._use_file_lock)
         self._user_cache[f"{tenant_id}:{user_id}"] = content
 
+    # ── 后端无关的 L1 存储面（L1MemoryStore 使用）──
+    def read_raw_target(self, tenant_id: str, user_id: str, target: str) -> str:
+        path = (
+            self._memory_path(tenant_id)
+            if target == "memory"
+            else self._user_path(tenant_id, user_id)
+        )
+        if not path.is_file():
+            return ""
+        try:
+            if self._use_file_lock:
+                with file_lock(path, exclusive=False):
+                    return path.read_text(encoding="utf-8")
+            return path.read_text(encoding="utf-8")
+        except OSError:
+            return ""
+
+    def write_raw_target(
+        self, tenant_id: str, user_id: str, target: str, content: str
+    ) -> None:
+        if target == "memory":
+            self._save_memory(tenant_id, content)
+        else:
+            self._save_user(tenant_id, user_id, content)
+
+    def lock_target(self, tenant_id: str, user_id: str, target: str):
+        if not self._is_file_backed or not self._use_file_lock:
+            return nullcontext()
+        path = (
+            self._memory_path(tenant_id)
+            if target == "memory"
+            else self._user_path(tenant_id, user_id)
+        )
+        return file_lock(path, exclusive=True)
+
+    def backup_if_drift(
+        self,
+        tenant_id: str,
+        user_id: str,
+        target: str,
+        raw: str,
+        *,
+        char_limit: int,
+    ) -> Optional[str]:
+        """文件后端检测外部漂移并备份；非文件后端不适用。"""
+        if not self._is_file_backed:
+            return None
+        parsed = [e.strip() for e in raw.split("\n§\n") if e.strip()]
+        roundtrip = "\n§\n".join(parsed)
+        max_entry_len = max((len(e) for e in parsed), default=0)
+        if raw.strip() == roundtrip and max_entry_len <= char_limit:
+            return None
+        import time
+
+        path = (
+            self._memory_path(tenant_id)
+            if target == "memory"
+            else self._user_path(tenant_id, user_id)
+        )
+        bak_path = path.with_suffix(path.suffix + f".bak.{int(time.time())}")
+        try:
+            bak_path.write_text(raw, encoding="utf-8")
+        except OSError:
+            return str(bak_path) + " (BACKUP FAILED)"
+        return str(bak_path)
+
+    def read_pending_ops(self, tenant_id: str, user_id: str) -> str:
+        path = self._pending_path(tenant_id, user_id)
+        if not path.is_file():
+            return ""
+        try:
+            return path.read_text(encoding="utf-8")
+        except OSError:
+            return ""
+
+    def write_pending_ops(
+        self, tenant_id: str, user_id: str, text: str
+    ) -> None:
+        path = self._pending_path(tenant_id, user_id)
+        if not text:
+            if path.exists():
+                path.unlink(missing_ok=True)
+            return
+        path.write_text(text, encoding="utf-8")
+
     @staticmethod
     def truncate(content: str, max_chars: int) -> str:
         if len(content) <= max_chars:
             return content
-        truncated = content[:max_chars]
+        suffix = "\n[... truncated ...]"
+        if max_chars <= len(suffix):
+            return content[: max(0, max_chars)]
+        budget = max_chars - len(suffix)
+        truncated = content[:budget]
         last_newline = truncated.rfind("\n")
-        if last_newline > max_chars * 0.8:
+        if last_newline > budget * 0.8:
             truncated = truncated[:last_newline]
-        return truncated + "\n[... truncated ...]"
+        return truncated + suffix
 
     @staticmethod
     def _compute_hash(content: str) -> str:
@@ -238,7 +329,7 @@ class HotMemoryFileAdapter:
             self._save_user(
                 tenant_id,
                 user_id,
-                self.truncate("\n".join(new_lines), self._user_memory_max * 2),
+                self.truncate("\n".join(new_lines), self._user_memory_max),
             )
         return removed
 
@@ -259,7 +350,7 @@ class HotMemoryFileAdapter:
         )
         if not changes:
             return changes
-        updated = self.truncate(new_content, self._user_memory_max * 2)
+        updated = self.truncate(new_content, self._user_memory_max)
         self._save_user(tenant_id, user_id, updated)
         return changes
 
@@ -276,7 +367,7 @@ class HotMemoryFileAdapter:
                 {delta.key: delta.value},
                 {delta.key: delta.source},
             )
-            updated = self.truncate(new_content, self._hot_memory_max * 2)
+            updated = self.truncate(new_content, self._hot_memory_max)
             self._save_memory(tenant_id, updated)
         elif delta.source in ("user", "external"):
             current = self._load_user(tenant_id, user_id)
@@ -285,7 +376,7 @@ class HotMemoryFileAdapter:
                 {delta.key: delta.value},
                 {delta.key: delta.source},
             )
-            updated = self.truncate(new_content, self._user_memory_max * 2)
+            updated = self.truncate(new_content, self._user_memory_max)
             self._save_user(tenant_id, user_id, updated)
         else:
             self._logger.warning("Unknown memory source: %s", delta.source)
@@ -329,13 +420,31 @@ class HotMemoryFileAdapter:
             )
         return deltas
 
+    def replace_pending_deltas(
+        self, tenant_id: str, user_id: str, deltas: List[MemoryDelta]
+    ) -> None:
+        """原子替换待确认队列（失败回写剩余项，避免丢数据）。"""
+        path = self._pending_path(tenant_id, user_id)
+        if not deltas:
+            if path.exists():
+                path.unlink(missing_ok=True)
+            return
+        lines = [
+            json.dumps(
+                {"key": d.key, "value": d.value, "source": d.source},
+                ensure_ascii=False,
+            )
+            for d in deltas
+        ]
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        tmp.replace(path)
+
     def flush_pending_deltas(
         self, tenant_id: str, user_id: str
     ) -> List[MemoryDelta]:
         deltas = self.list_pending_deltas(tenant_id, user_id)
-        path = self._pending_path(tenant_id, user_id)
-        if path.exists():
-            path.unlink()
+        self.replace_pending_deltas(tenant_id, user_id, [])
         return deltas
 
     def get_raw_memory(self, tenant_id: str) -> str:

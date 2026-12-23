@@ -988,6 +988,27 @@ async def cmd_checkpoint_purge(args: argparse.Namespace) -> int:
                 await close
 
 
+async def cmd_checkpoint_purge_user(args: argparse.Namespace) -> int:
+    mem_cfg, _ = _load_mem_cfg(args.config_dir)
+    archive = build_archive_db(mem_cfg, data_dir=str(args.data_dir))
+    from memory.adapters.relational_checkpointer_adapter import (
+        RelationalCheckpointerAdapter,
+    )
+
+    try:
+        if hasattr(archive, "_init_pool"):
+            await archive._init_pool()
+        cp = RelationalCheckpointerAdapter(archive)
+        count = await cp.purge_user(args.tenant, args.user)
+        print(f"purged checkpoints for {args.tenant}/{args.user}: {count}")
+        return 0
+    finally:
+        if hasattr(archive, "close"):
+            close = archive.close()
+            if hasattr(close, "__await__"):
+                await close
+
+
 async def cmd_checkpoint_list(args: argparse.Namespace) -> int:
     mem_cfg, _ = _load_mem_cfg(args.config_dir)
     archive = build_archive_db(mem_cfg, data_dir=str(args.data_dir))
@@ -1439,6 +1460,14 @@ def _build_parser() -> argparse.ArgumentParser:
         help="保留天数（默认 checkpoint_retention_days）",
     )
     cp.set_defaults(func=cmd_checkpoint_purge)
+
+    cpu = sub.add_parser(
+        "checkpoint-purge-user",
+        help="清理某租户/用户的全部 graph_checkpoints（用户数据清除/旧线程迁移）",
+    )
+    cpu.add_argument("--tenant", required=True)
+    cpu.add_argument("--user", required=True)
+    cpu.set_defaults(func=cmd_checkpoint_purge_user)
 
     cl = sub.add_parser("checkpoint-list", help="列出最近 checkpoint 线程")
     cl.add_argument("--tenant", required=True)

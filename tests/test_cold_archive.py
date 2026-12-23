@@ -268,3 +268,57 @@ async def test_active_session_not_archived_by_expired_job(cold_memory):
     online = await db.select_one("sessions", ["session_id"], {"session_id": ctx.session_id})
     assert online is not None
     assert await db.get_cold_archive(ctx.session_id) is None
+
+
+@pytest.mark.asyncio
+async def test_session_search_discovery_includes_cold_archive(cold_memory):
+    memory, _store, db = cold_memory
+    ctx = _ctx("sess-discovery-cold")
+    await memory.ensure_session(ctx)
+    await memory.persist_turn(
+        ctx,
+        TurnRecord(
+            role="user",
+            content="我在冷归档里提到过独特关键词火星基地",
+            ts=datetime.now().isoformat(),
+            trace_id="t1",
+        ),
+    )
+    await memory.archive_session(ctx.session_id)
+    assert await db.get_session(ctx.session_id) is None
+
+    result = await memory.session_search(
+        "火星基地",
+        _ctx("sess-current"),
+        limit=3,
+        mode="discovery",
+    )
+    assert "火星基地" in result
+
+
+@pytest.mark.asyncio
+async def test_session_search_browse_lists_cold_archives(cold_memory):
+    memory, _store, _db = cold_memory
+    ctx = _ctx("sess-browse-cold")
+    await memory.ensure_session(ctx)
+    await memory.persist_turn(
+        ctx,
+        TurnRecord(
+            role="user",
+            content="browse cold archive",
+            ts=datetime.now().isoformat(),
+            trace_id="t1",
+        ),
+    )
+    await memory.archive_session(ctx.session_id)
+
+    payload = await memory.session_search(
+        "",
+        _ctx("sess-current-browse"),
+        limit=5,
+        mode="browse",
+    )
+    assert "sess-browse-cold" in payload
+    data = __import__("json").loads(payload)
+    cold_items = [i for i in data["sessions"] if i.get("cold")]
+    assert cold_items and cold_items[0]["session"]["session_id"] == "sess-browse-cold"

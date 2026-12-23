@@ -12,6 +12,7 @@
 
 import asyncio
 import hashlib
+import json
 import logging
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
@@ -109,9 +110,47 @@ def router_plan_override(
     return None
 
 
-def get_cache_key(query: str, tenant_id: str) -> str:
+def acl_fingerprint(acl: Optional[Any]) -> str:
+    """ACL 安全维度指纹；用于把缓存结果绑定到具体访问控制范围。"""
+    if acl is None:
+        return "0" * 12
+    doc_ids = sorted(str(d) for d in (getattr(acl, "doc_ids", None) or []))
+    payload = {
+        "doc_ids": doc_ids,
+        "allow_all_docs": bool(getattr(acl, "allow_all_docs", False)),
+        "allow_missing_doc_id": bool(getattr(acl, "allow_missing_doc_id", False)),
+        "cross_user_docs": bool(getattr(acl, "cross_user_docs", False)),
+    }
+    raw = json.dumps(payload, sort_keys=True, ensure_ascii=True)
+    return hashlib.sha256(raw.encode()).hexdigest()[:12]
+
+
+def _plan_fingerprint(plan: Optional[Dict[str, Any]]) -> str:
+    if not plan:
+        return "0" * 12
+    raw = json.dumps(plan, sort_keys=True, ensure_ascii=True, default=str)
+    return hashlib.sha256(raw.encode()).hexdigest()[:12]
+
+
+def get_cache_key(
+    query: str,
+    tenant_id: str,
+    *,
+    user_id: Optional[str] = None,
+    acl: Optional[Any] = None,
+    plan: Optional[Dict[str, Any]] = None,
+) -> str:
+    """缓存键包含租户/用户/ACL/检索计划维度。
+
+    - 保持 ``{tenant_id}:rag:qc:`` 前缀，使 ``invalidate_document`` 的
+      ``{tenant_id}:rag:qc:*`` 清理模式继续生效。
+    - 结果按用户与 ACL 隔离，避免同租户跨用户复用已过滤的 EvidenceBundle。
+    """
     query_hash = hashlib.sha256(query.encode()).hexdigest()[:16]
-    return f"{tenant_id}:rag:qc:{query_hash}"
+    user_fp = hashlib.sha256((user_id or "").encode()).hexdigest()[:12]
+    acl_fp = acl_fingerprint(acl)
+    plan_fp = _plan_fingerprint(plan)
+    return f"{tenant_id}:rag:qc:{user_fp}:{acl_fp}:{plan_fp}:{query_hash}"
 
 
 async def cache_get(cache_port: Optional[CachePort], key: str) -> Any:

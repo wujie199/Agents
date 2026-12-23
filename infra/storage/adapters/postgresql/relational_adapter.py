@@ -2,10 +2,26 @@ import asyncio
 import logging
 from typing import Optional, List, Any, Dict
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timezone
 import time
 
 from contracts.ports.storage.relational import RelationalPort
+
+
+def _coerce_ts(value):
+    """把 ISO 时间字符串转为 naive datetime（asyncpg TIMESTAMP 需要）。"""
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return value
+        try:
+            parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        except ValueError:
+            return value
+        if parsed.tzinfo is not None:
+            parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
+        return parsed
+    return value
 
 
 class PostgreSQLAdapter:
@@ -92,6 +108,11 @@ class PostgreSQLAdapter:
             started_at TIMESTAMP NOT NULL,
             ended_at TIMESTAMP,
             status VARCHAR(16) DEFAULT 'active',
+            parent_session_id VARCHAR(64),
+            title TEXT,
+            message_count INTEGER DEFAULT 0,
+            source VARCHAR(32) DEFAULT 'user',
+            end_reason VARCHAR(32),
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
@@ -105,6 +126,7 @@ class PostgreSQLAdapter:
             token_count INTEGER DEFAULT 0,
             redacted BOOLEAN DEFAULT FALSE,
             metadata_json JSONB,
+            source VARCHAR(32) DEFAULT 'user',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
         
@@ -224,13 +246,19 @@ class PostgreSQLAdapter:
     async def _migrate_schema(self) -> None:
         for stmt in (
             "ALTER TABLE messages ADD COLUMN IF NOT EXISTS content_hash VARCHAR(128)",
+            "ALTER TABLE messages ADD COLUMN IF NOT EXISTS source VARCHAR(32) DEFAULT 'user'",
             "ALTER TABLE tool_calls ADD COLUMN IF NOT EXISTS result_hash VARCHAR(128)",
+            "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS parent_session_id VARCHAR(64)",
+            "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS title TEXT",
+            "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS message_count INTEGER DEFAULT 0",
+            "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS source VARCHAR(32) DEFAULT 'user'",
+            "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS end_reason VARCHAR(32)",
         ):
             try:
                 await self.execute(stmt)
             except Exception:
                 pass
-    
+
     def _check_circuit_breaker(self) -> bool:
         if not self._enable_cb:
             return True
@@ -441,22 +469,44 @@ class PostgreSQLAdapter:
     # --- L2 Session Archive (parity with AsyncSQLiteRelationalAdapter) ---
 
     async def upsert_session(self, data: dict) -> None:
-        query = """
-            INSERT INTO sessions (
-                session_id, user_id, tenant_id, channel, started_at, status
-            ) VALUES ($1, $2, $3, $4, $5, $6)
+        row = dict(data)
+        base_columns = [
+            "session_id",
+            "user_id",
+            "tenant_id",
+            "channel",
+            "started_at",
+            "status",
+        ]
+        optional_columns = [
+            "parent_session_id",
+            "title",
+            "message_count",
+            "source",
+            "end_reason",
+            "ended_at",
+        ]
+        columns = list(base_columns)
+        values = [
+            row.get("session_id"),
+            row.get("user_id"),
+            row.get("tenant_id"),
+            row.get("channel"),
+            _coerce_ts(row.get("started_at")),
+            row.get("status", "active"),
+        ]
+        for col in optional_columns:
+            if col in row and row[col] is not None:
+                columns.append(col)
+                values.append(_coerce_ts(row[col]))
+        placeholders = ", ".join(f"${i + 1}" for i in range(len(columns)))
+        query = f"""
+            INSERT INTO sessions ({', '.join(columns)})
+            VALUES ({placeholders})
             ON CONFLICT (session_id) DO NOTHING
         """
         async with self._get_connection() as conn:
-            await conn.execute(
-                query,
-                data["session_id"],
-                data["user_id"],
-                data["tenant_id"],
-                data.get("channel"),
-                data["started_at"],
-                data.get("status", "active"),
-            )
+            await conn.execute(query, *values)
 
     async def end_session(self, session_id: str, status: str = "closed") -> None:
         await self.update(
@@ -481,6 +531,11 @@ class PostgreSQLAdapter:
                 "started_at",
                 "ended_at",
                 "status",
+                "parent_session_id",
+                "title",
+                "message_count",
+                "source",
+                "end_reason",
             ],
             where={"tenant_id": tenant_id, "user_id": user_id},
             order_by="started_at DESC",
@@ -488,7 +543,10 @@ class PostgreSQLAdapter:
         )
 
     async def insert_message(self, data: dict) -> str:
-        columns = list(data.keys())
+        row = dict(data)
+        if "ts" in row:
+            row["ts"] = _coerce_ts(row["ts"])
+        columns = list(row.keys())
         placeholders = [f"${i + 1}" for i in range(len(columns))]
         updates = ", ".join(
             f"{col} = EXCLUDED.{col}"
@@ -502,11 +560,28 @@ class PostgreSQLAdapter:
             RETURNING message_id
         """
         async with self._get_connection() as conn:
-            message_id = await conn.fetchval(query, *data.values())
+            message_id = await conn.fetchval(query, *row.values())
+            await conn.execute(
+                """
+                UPDATE sessions
+                SET message_count = (
+                    SELECT COUNT(*) FROM messages WHERE session_id = $1
+                )
+                WHERE session_id = $1
+                """,
+                row.get("session_id"),
+            )
             return str(message_id)
 
+    async def append_message(self, data: dict) -> str:
+        """Hermes L2：每轮 append_message（persist_turn 对齐入口）。"""
+        return await self.insert_message(data)
+
     async def insert_tool_call(self, data: dict) -> str:
-        columns = list(data.keys())
+        row = dict(data)
+        if "ts" in row:
+            row["ts"] = _coerce_ts(row["ts"])
+        columns = list(row.keys())
         placeholders = [f"${i + 1}" for i in range(len(columns))]
         query = f"""
             INSERT INTO tool_calls ({', '.join(columns)})
@@ -515,8 +590,189 @@ class PostgreSQLAdapter:
             RETURNING call_id
         """
         async with self._get_connection() as conn:
-            call_id = await conn.fetchval(query, *data.values())
-            return str(call_id or data["call_id"])
+            call_id = await conn.fetchval(query, *row.values())
+            return str(call_id or row["call_id"])
+
+    async def get_session(self, session_id: str) -> Optional[Dict]:
+        row = await self.select_one(
+            "sessions",
+            [
+                "session_id",
+                "user_id",
+                "tenant_id",
+                "channel",
+                "started_at",
+                "ended_at",
+                "status",
+                "parent_session_id",
+                "title",
+                "message_count",
+                "source",
+                "end_reason",
+            ],
+            {"session_id": session_id},
+        )
+        return dict(row) if row else None
+
+    async def get_message(self, message_id: str) -> Optional[Dict]:
+        row = await self.select_one(
+            "messages",
+            [
+                "message_id",
+                "session_id",
+                "role",
+                "content",
+                "ts",
+                "token_count",
+                "metadata_json",
+                "source",
+            ],
+            {"message_id": message_id},
+        )
+        return dict(row) if row else None
+
+    async def get_session_parent_id(self, session_id: str) -> Optional[str]:
+        row = await self.select_one(
+            "sessions",
+            ["parent_session_id"],
+            {"session_id": session_id},
+        )
+        if not row:
+            return None
+        parent = row.get("parent_session_id")
+        return str(parent) if parent else None
+
+    async def get_messages_around(
+        self,
+        session_id: str,
+        message_id: str,
+        *,
+        before: int = 5,
+        after: int = 5,
+    ) -> List[Dict]:
+        anchor = await self.get_message(message_id)
+        if anchor is None or anchor.get("session_id") != session_id:
+            return []
+        prior = await self.select_many(
+            "messages",
+            ["message_id", "session_id", "role", "content", "ts"],
+            where={"session_id": session_id},
+            order_by="ts ASC",
+        )
+        idx = next(
+            (
+                i
+                for i, row in enumerate(prior)
+                if row.get("message_id") == message_id
+            ),
+            -1,
+        )
+        if idx < 0:
+            return [anchor]
+        start = max(0, idx - before)
+        end = min(len(prior), idx + after + 1)
+        return prior[start:end]
+
+    async def get_session_bookend(
+        self, session_id: str, *, which: str = "first"
+    ) -> Optional[Dict]:
+        order = "ts ASC" if which == "first" else "ts DESC"
+        rows = await self.select_many(
+            "messages",
+            ["message_id", "session_id", "role", "content", "ts"],
+            where={"session_id": session_id},
+            order_by=order,
+            limit=1,
+        )
+        return rows[0] if rows else None
+
+    async def list_sessions_rich(
+        self,
+        tenant_id: str,
+        user_id: str,
+        *,
+        limit: int = 20,
+        sort: str = "newest",
+    ) -> List[Dict]:
+        order = "started_at DESC" if sort != "oldest" else "started_at ASC"
+        return await self.select_many(
+            "sessions",
+            [
+                "session_id",
+                "user_id",
+                "tenant_id",
+                "channel",
+                "started_at",
+                "ended_at",
+                "status",
+                "parent_session_id",
+                "title",
+                "message_count",
+                "source",
+                "end_reason",
+            ],
+            where={"tenant_id": tenant_id, "user_id": user_id},
+            order_by=order,
+            limit=limit,
+        )
+
+    async def create_compression_child_session(
+        self,
+        parent_session_id: str,
+        *,
+        new_session_id: str,
+        tenant_id: str,
+        user_id: str,
+        channel: str = "chat",
+    ) -> dict:
+        import re
+
+        parent = await self.get_session(parent_session_id)
+        if parent is None:
+            raise ValueError(f"parent session not found: {parent_session_id}")
+        base_title = str(parent.get("title") or parent_session_id)
+        suffix_match = re.search(r" #(\d+)$", base_title)
+        if suffix_match:
+            next_num = int(suffix_match.group(1)) + 1
+            root_title = base_title[: suffix_match.start()]
+        else:
+            next_num = 2
+            root_title = base_title
+        title = f"{root_title} #{next_num}"
+        now = datetime.now()
+        await self.end_session(parent_session_id, status="closed")
+        await self.update(
+            "sessions",
+            {"end_reason": "compression"},
+            {"session_id": parent_session_id},
+        )
+        async with self._get_connection() as conn:
+            await conn.execute(
+                """
+                INSERT INTO sessions (
+                    session_id, user_id, tenant_id, channel, started_at, status,
+                    parent_session_id, title, source, message_count
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 0)
+                ON CONFLICT (session_id) DO UPDATE SET
+                    parent_session_id = EXCLUDED.parent_session_id,
+                    title = EXCLUDED.title,
+                    status = EXCLUDED.status
+                """,
+                new_session_id,
+                user_id,
+                tenant_id,
+                channel,
+                now,
+                "active",
+                parent_session_id,
+                title,
+                parent.get("source") or "user",
+            )
+        return {
+            "parent_session_id": parent_session_id,
+            "session_id": new_session_id,
+            "title": title,
+        }
 
     @staticmethod
     def _build_tsquery_terms(query: str) -> str:
@@ -562,18 +818,27 @@ class PostgreSQLAdapter:
         params.append(limit)
         where = " AND ".join(conditions)
         sql = f"""
-            SELECT m.* FROM messages m
+            SELECT m.*,
+                   ts_rank(
+                       to_tsvector('simple', coalesce(m.content, '')),
+                       to_tsquery('simple', $1)
+                   ) AS rank_score
+            FROM messages m
             JOIN sessions s ON m.session_id = s.session_id
             WHERE {where}
-            ORDER BY ts_rank(
-                to_tsvector('simple', coalesce(m.content, '')),
-                to_tsquery('simple', $1)
-            ) DESC, m.ts DESC
+            ORDER BY rank_score DESC, m.ts DESC
             LIMIT ${idx}
         """
         async with self._get_connection() as conn:
             rows = await conn.fetch(sql, *params)
-            return [dict(row) for row in rows]
+        out: List[Dict] = []
+        for row in rows:
+            item = dict(row)
+            rank = float(item.pop("rank_score", 0.0) or 0.0)
+            item["score"] = max(0.05, min(1.0, rank))
+            item["source"] = "online"
+            out.append(item)
+        return out
 
     async def _search_messages_like(
         self,
@@ -624,7 +889,39 @@ class PostgreSQLAdapter:
 
         async with self._get_connection() as conn:
             rows = await conn.fetch(sql, *params)
-            return [dict(row) for row in rows]
+        out: List[Dict] = []
+        for row in rows:
+            item = dict(row)
+            item.setdefault("score", 0.1)
+            item["source"] = "online"
+            out.append(item)
+        return out
+
+    async def search_messages_ranked(
+        self,
+        session_id: Optional[str] = None,
+        user_id: Optional[str] = None,
+        tenant_id: Optional[str] = None,
+        query: Optional[str] = None,
+        limit: int = 100,
+    ) -> List[Dict]:
+        if not query:
+            return []
+        try:
+            hits = await self._search_messages_fts(
+                session_id, user_id, tenant_id, query, limit
+            )
+        except Exception as e:
+            self._logger.debug("PG ranked FTS search fallback to ILIKE: %s", e)
+            hits = []
+        if hits:
+            hits.sort(
+                key=lambda r: (-float(r.get("score") or 0.0), str(r.get("ts") or "")),
+            )
+            return hits[:limit]
+        return await self._search_messages_like(
+            session_id, user_id, tenant_id, query, limit
+        )
 
     async def search_messages(
         self,
@@ -1226,7 +1523,7 @@ class PostgreSQLAdapter:
         from datetime import datetime
 
         uid = user_id or ""
-        ts = datetime.now().isoformat()
+        ts = datetime.now()
         existing = await self.select_one(
             "hot_memory_docs",
             ["tenant_id"],

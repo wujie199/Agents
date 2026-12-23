@@ -8,6 +8,8 @@ import uuid
 from datetime import datetime
 from typing import Any, List, Optional
 
+from contracts.domain.context import scoped_thread_prefix
+
 
 class RelationalCheckpointerAdapter:
     TABLE = "graph_checkpoints"
@@ -137,6 +139,47 @@ class RelationalCheckpointerAdapter:
                 "checkpoint_ns": checkpoint_ns or "",
             },
         )
+
+    async def purge_user(
+        self, tenant_id: str, user_id: str, *, checkpoint_ns: str = ""
+    ) -> int:
+        """删除指定租户/用户的所有 checkpoint（按 thread_id 作用域前缀匹配）。"""
+        prefix = scoped_thread_prefix(tenant_id, user_id)
+        if not hasattr(self._db, "_get_connection"):
+            return 0
+        backend = type(self._db).__name__.lower()
+        try:
+            async with self._db._get_connection() as conn:
+                if "postgres" in backend:
+                    status = await conn.execute(
+                        f"""
+                        DELETE FROM {self.TABLE}
+                        WHERE tenant_id = $1
+                          AND substr(thread_id, 1, $2) = $3
+                          AND COALESCE(checkpoint_ns, '') = $4
+                        """,
+                        tenant_id,
+                        len(prefix),
+                        prefix,
+                        checkpoint_ns or "",
+                    )
+                    if status and isinstance(status, str) and status.startswith("DELETE"):
+                        return int(status.split()[-1])
+                    return 0
+                cursor = await conn.cursor()
+                await cursor.execute(
+                    f"""
+                    DELETE FROM {self.TABLE}
+                    WHERE tenant_id = ?
+                      AND substr(thread_id, 1, ?) = ?
+                      AND COALESCE(checkpoint_ns, '') = ?
+                    """,
+                    (tenant_id, len(prefix), prefix, checkpoint_ns or ""),
+                )
+                return int(cursor.rowcount or 0)
+        except Exception as e:
+            self._logger.warning("Checkpoint purge_user failed: %s", e)
+            return 0
 
     async def purge_older_than(self, retention_days: int) -> int:
         """删除早于 retention_days 的 checkpoint 行。"""

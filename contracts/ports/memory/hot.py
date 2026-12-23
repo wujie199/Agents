@@ -27,10 +27,19 @@ class HotMemoryPort(Protocol):
         context: RequestContext,
         delta: MemoryDelta,
         require_hitl: bool = True,
-    ) -> None:
+        *,
+        conflict_strategy: Optional[str] = None,
+        l1_auto_write_confidence_min: float = 0.9,
+    ) -> object:
         ...
 
-    async def confirm_pending_deltas(self, context: RequestContext) -> int:
+    async def confirm_pending_deltas(
+        self,
+        context: RequestContext,
+        *,
+        conflict_strategy: Optional[str] = None,
+        l1_auto_write_confidence_min: float = 0.9,
+    ) -> int:
         ...
 
 

@@ -150,6 +150,11 @@ async def run_session_search_mode(
     after: int = 5,
     session_link: str = "",
     browse_message_limit: int = 3,
+    discover_searcher: Optional[
+        Callable[[str, int], Awaitable[List[dict]]]
+    ] = None,
+    time_decay_enabled: bool = False,
+    time_decay_half_life_days: float = 90.0,
 ) -> str:
     tenant_id = context.tenant_id
     user_id = context.user_id
@@ -258,6 +263,7 @@ async def run_session_search_mode(
             tenant_id, user_id, limit=limit, sort=sort
         )
         items: List[dict] = []
+        seen_sessions: set[str] = set()
         for sess in sessions:
             if sess.get("parent_session_id"):
                 continue
@@ -265,6 +271,7 @@ async def run_session_search_mode(
             if source in _CRON_SOURCES:
                 continue
             sid = str(sess.get("session_id") or "")
+            seen_sessions.add(sid)
             msgs = await archive_db.select_many(
                 "messages",
                 ["message_id", "session_id", "role", "content", "ts"],
@@ -279,27 +286,74 @@ async def run_session_search_mode(
                     "messages": [format_message_row(m) for m in msgs],
                 }
             )
-        return json.dumps({"mode": "browse", "sessions": items}, ensure_ascii=False)
+        cold_lister = getattr(archive_db, "list_cold_archives", None)
+        if callable(cold_lister):
+            try:
+                cold_rows = await cold_lister(tenant_id, user_id, limit=limit)
+            except Exception:
+                cold_rows = []
+            for row in cold_rows or []:
+                sid = str(row.get("session_id") or "")
+                if not sid or sid in seen_sessions:
+                    continue
+                seen_sessions.add(sid)
+                items.append(
+                    {
+                        "session": {
+                            **row,
+                            "source": "cold",
+                            "cold": True,
+                        },
+                        "messages": [],
+                        "cold": True,
+                    }
+                )
+        return json.dumps(
+            {"mode": "browse", "sessions": items[:limit]},
+            ensure_ascii=False,
+        )
 
     q = (query or "").strip()
     if not q:
         return json.dumps({"mode": "discovery", "error": "query required"}, ensure_ascii=False)
 
-    searcher = getattr(archive_db, "search_messages_ranked", None)
-    if searcher is None:
-        hits = await archive_db.search_messages(
-            user_id=user_id,
-            tenant_id=tenant_id,
-            query=q,
-            limit=_DISCOVER_SCAN_LIMIT,
-        )
+    if discover_searcher is not None:
+        hits = await discover_searcher(q, _DISCOVER_SCAN_LIMIT)
     else:
-        hits = await searcher(
-            user_id=user_id,
-            tenant_id=tenant_id,
-            query=q,
-            limit=_DISCOVER_SCAN_LIMIT,
+        searcher = getattr(archive_db, "search_messages_ranked", None)
+        if searcher is None:
+            hits = await archive_db.search_messages(
+                user_id=user_id,
+                tenant_id=tenant_id,
+                query=q,
+                limit=_DISCOVER_SCAN_LIMIT,
+            )
+        else:
+            hits = await searcher(
+                user_id=user_id,
+                tenant_id=tenant_id,
+                query=q,
+                limit=_DISCOVER_SCAN_LIMIT,
+            )
+
+    if time_decay_enabled and hits:
+        from memory.adapters.time_decay import apply_time_decay_to_fragments
+
+        decay_input = [
+            {
+                "ts": str(row.get("ts") or ""),
+                "score": float(row.get("score") or 0.5),
+                "idx": i,
+            }
+            for i, row in enumerate(hits)
+        ]
+        decayed = apply_time_decay_to_fragments(
+            decay_input, half_life_days=time_decay_half_life_days
         )
+        hits = [
+            {**hits[int(d["idx"])], "score": float(d["score"])}
+            for d in decayed
+        ]
 
     hits = apply_cron_downrank(hits)
     if sort == "oldest":
@@ -313,11 +367,25 @@ async def run_session_search_mode(
 
     narratives: List[str] = []
     results: List[dict] = []
+    get_session_fn = getattr(archive_db, "get_session", None)
+    get_bookend_fn = getattr(archive_db, "get_session_bookend", None)
+    get_cold_fn = getattr(archive_db, "get_cold_archive", None)
     for hit in deduped:
         sid = str(hit.get("session_id") or "")
-        session = await archive_db.get_session(sid) or {"session_id": sid}
-        first_msg = await archive_db.get_session_bookend(sid, which="first")
-        last_msg = await archive_db.get_session_bookend(sid, which="last")
+        session = None
+        if callable(get_session_fn):
+            session = await get_session_fn(sid)
+        if session is None and callable(get_cold_fn):
+            cold_row = await get_cold_fn(sid)
+            if cold_row:
+                session = {**cold_row, "session_id": sid}
+        if session is None:
+            session = {"session_id": sid, "title": str(hit.get("title") or sid)}
+        first_msg = None
+        last_msg = None
+        if callable(get_session_fn) and callable(get_bookend_fn):
+            first_msg = await get_bookend_fn(sid, which="first")
+            last_msg = await get_bookend_fn(sid, which="last")
         narrative = build_bookends_narrative(session, first_msg, hit, last_msg)
         narratives.append(narrative)
         results.append(

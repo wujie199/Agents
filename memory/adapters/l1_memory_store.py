@@ -52,7 +52,6 @@ class L1MemoryStore:
         hot_adapter: Optional[HotMemoryFileAdapter] = None,
     ):
         self._store_dir = Path(store_dir)
-        self._store_dir.mkdir(parents=True, exist_ok=True)
         self.memory_char_limit = memory_char_limit
         self.user_char_limit = user_char_limit
         self._on_memory_write = on_memory_write
@@ -62,7 +61,9 @@ class L1MemoryStore:
             user_memory_max_chars=user_char_limit,
             use_file_lock=use_file_lock,
         )
-        self._use_file_lock = self._hot._use_file_lock
+        if getattr(self._hot, "_is_file_backed", True):
+            self._store_dir.mkdir(parents=True, exist_ok=True)
+        self._use_file_lock = bool(getattr(self._hot, "_use_file_lock", False))
         self._live: dict[str, dict[str, list[str]]] = {}
 
     def _scope_key(self, tenant_id: str, user_id: str) -> str:
@@ -81,6 +82,12 @@ class L1MemoryStore:
 
     def _char_limit(self, target: str) -> int:
         return self.user_char_limit if target == "user" else self.memory_char_limit
+
+    def _display_path(self, tenant_id: str, user_id: str, target: str) -> Path:
+        if getattr(self._hot, "_is_file_backed", True):
+            return self._path_for(tenant_id, user_id, target)
+        name = "MEMORY.md" if target == "memory" else f"USER_{user_id}.md"
+        return Path(name)
 
     def _get_live(self, tenant_id: str, user_id: str) -> dict[str, list[str]]:
         key = self._scope_key(tenant_id, user_id)
@@ -162,11 +169,18 @@ class L1MemoryStore:
         separator = "═" * 46
         return f"{separator}\n{header}\n{separator}\n{content}"
 
+    @staticmethod
+    def _split_entries(raw: str) -> list[str]:
+        if not raw.strip():
+            return []
+        entries = [e.strip() for e in raw.split(ENTRY_DELIMITER)]
+        return [e for e in entries if e]
+
     def load_from_disk(self, tenant_id: str, user_id: str) -> dict[str, list[str]]:
-        memory_entries = self._read_file(self._memory_path(tenant_id))
-        user_entries = self._read_file(self._user_path(tenant_id, user_id))
-        memory_entries = list(dict.fromkeys(memory_entries))
-        user_entries = list(dict.fromkeys(user_entries))
+        memory_raw = self._hot.read_raw_target(tenant_id, user_id, "memory")
+        user_raw = self._hot.read_raw_target(tenant_id, user_id, "user")
+        memory_entries = list(dict.fromkeys(self._split_entries(memory_raw)))
+        user_entries = list(dict.fromkeys(self._split_entries(user_raw)))
         state = {"memory": memory_entries, "user": user_entries}
         self._live[self._scope_key(tenant_id, user_id)] = state
         return state
@@ -209,53 +223,38 @@ class L1MemoryStore:
     def _detect_external_drift(
         self, tenant_id: str, user_id: str, target: str
     ) -> Optional[str]:
-        path = self._path_for(tenant_id, user_id, target)
-        if not path.is_file():
-            return None
-        try:
-            raw = path.read_text(encoding="utf-8")
-        except OSError:
-            return None
+        raw = self._hot.read_raw_target(tenant_id, user_id, target)
         if not raw.strip():
             return None
-        parsed = [e.strip() for e in raw.split(ENTRY_DELIMITER) if e.strip()]
-        roundtrip = ENTRY_DELIMITER.join(parsed)
-        char_limit = self._char_limit(target)
-        max_entry_len = max((len(e) for e in parsed), default=0)
-        drift = (raw.strip() != roundtrip) or (max_entry_len > char_limit)
-        if not drift:
-            return None
-        ts = int(time.time())
-        bak_path = path.with_suffix(path.suffix + f".bak.{ts}")
-        try:
-            bak_path.write_text(raw, encoding="utf-8")
-        except OSError:
-            return str(bak_path) + " (BACKUP FAILED)"
-        return str(bak_path)
+        return self._hot.backup_if_drift(
+            tenant_id,
+            user_id,
+            target,
+            raw,
+            char_limit=self._char_limit(target),
+        )
 
     def _reload_target(
         self, tenant_id: str, user_id: str, target: str
     ) -> Optional[str]:
-        bak = self._detect_external_drift(tenant_id, user_id, target)
-        path = self._path_for(tenant_id, user_id, target)
-        fresh = self._read_file(path)
-        fresh = list(dict.fromkeys(fresh))
+        raw = self._hot.read_raw_target(tenant_id, user_id, target)
+        bak: Optional[str] = None
+        if raw.strip():
+            bak = self._hot.backup_if_drift(
+                tenant_id,
+                user_id,
+                target,
+                raw,
+                char_limit=self._char_limit(target),
+            )
+        fresh = list(dict.fromkeys(self._split_entries(raw)))
         self._set_entries(tenant_id, user_id, target, fresh)
         return bak
 
     def _save_to_disk(self, tenant_id: str, user_id: str, target: str) -> None:
-        path = self._path_for(tenant_id, user_id, target)
         entries = self._entries_for(tenant_id, user_id, target)
-        self._write_file(path, entries, use_file_lock=self._use_file_lock)
-        if target == "memory":
-            self._hot._memory_cache[tenant_id] = (
-                ENTRY_DELIMITER.join(entries) if entries else ""
-            )
-        else:
-            cache_key = f"{tenant_id}:{user_id}"
-            self._hot._user_cache[cache_key] = (
-                ENTRY_DELIMITER.join(entries) if entries else ""
-            )
+        content = ENTRY_DELIMITER.join(entries) if entries else ""
+        self._hot.write_raw_target(tenant_id, user_id, target, content)
 
     def _notify_write(
         self, tenant_id: str, user_id: str, action: str, payload: dict[str, Any]
@@ -318,6 +317,9 @@ class L1MemoryStore:
             "would_be": f"{new_total:,}/{limit:,}",
         }
 
+    def _target_lock(self, tenant_id: str, user_id: str, target: str):
+        return self._hot.lock_target(tenant_id, user_id, target)
+
     def _with_file_lock(self, path: Path):
         if self._use_file_lock:
             return file_lock(path, exclusive=True)
@@ -335,11 +337,12 @@ class L1MemoryStore:
         if threat:
             return {"success": False, "error": threat}
 
-        path = self._path_for(tenant_id, user_id, target)
-        with self._with_file_lock(path):
+        with self._target_lock(tenant_id, user_id, target):
             bak = self._reload_target(tenant_id, user_id, target)
             if bak:
-                return _drift_error(path, bak)
+                return _drift_error(
+                    self._display_path(tenant_id, user_id, target), bak
+                )
 
             entries = self._entries_for(tenant_id, user_id, target)
             if content in entries:
@@ -390,11 +393,12 @@ class L1MemoryStore:
         if threat:
             return {"success": False, "error": threat}
 
-        path = self._path_for(tenant_id, user_id, target)
-        with self._with_file_lock(path):
+        with self._target_lock(tenant_id, user_id, target):
             bak = self._reload_target(tenant_id, user_id, target)
             if bak:
-                return _drift_error(path, bak)
+                return _drift_error(
+                    self._display_path(tenant_id, user_id, target), bak
+                )
 
             entries = self._entries_for(tenant_id, user_id, target)
             matches = [(i, e) for i, e in enumerate(entries) if old_text in e]
@@ -443,11 +447,12 @@ class L1MemoryStore:
         if not old_text:
             return {"success": False, "error": "old_text cannot be empty."}
 
-        path = self._path_for(tenant_id, user_id, target)
-        with self._with_file_lock(path):
+        with self._target_lock(tenant_id, user_id, target):
             bak = self._reload_target(tenant_id, user_id, target)
             if bak:
-                return _drift_error(path, bak)
+                return _drift_error(
+                    self._display_path(tenant_id, user_id, target), bak
+                )
 
             entries = self._entries_for(tenant_id, user_id, target)
             matches = [(i, e) for i, e in enumerate(entries) if old_text in e]
@@ -483,11 +488,12 @@ class L1MemoryStore:
         if not operations:
             return {"success": False, "error": "operations cannot be empty."}
 
-        path = self._path_for(tenant_id, user_id, target)
-        with self._with_file_lock(path):
+        with self._target_lock(tenant_id, user_id, target):
             bak = self._reload_target(tenant_id, user_id, target)
             if bak:
-                return _drift_error(path, bak)
+                return _drift_error(
+                    self._display_path(tenant_id, user_id, target), bak
+                )
 
             entries = self._entries_for(tenant_id, user_id, target)
             limit = self._char_limit(target)
@@ -644,29 +650,26 @@ class L1MemoryStore:
     def _queue_pending_op(
         self, tenant_id: str, user_id: str, payload: dict[str, Any]
     ) -> None:
-        path = self._hot._pending_path(tenant_id, user_id)
         line = json.dumps({"kind": "memory_tool", **payload}, ensure_ascii=False)
-        existing = path.read_text(encoding="utf-8") if path.exists() else ""
-        path.write_text(
-            (existing + line + "\n") if existing else (line + "\n"),
-            encoding="utf-8",
-        )
+        existing = self._hot.read_pending_ops(tenant_id, user_id)
+        updated = (existing + line + "\n") if existing else (line + "\n")
+        self._hot.write_pending_ops(tenant_id, user_id, updated)
 
     def flush_pending_memory_ops(
         self, tenant_id: str, user_id: str
     ) -> list[dict[str, Any]]:
-        path = self._hot._pending_path(tenant_id, user_id)
-        if not path.is_file():
+        raw = self._hot.read_pending_ops(tenant_id, user_id)
+        if not raw.strip():
             return []
-        remaining: list[str] = []
+        lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
+        remaining: list[str] = list(lines)
         applied: list[dict[str, Any]] = []
-        for line in path.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if not line:
+        for line in lines:
+            try:
+                data = json.loads(line)
+            except json.JSONDecodeError:
                 continue
-            data = json.loads(line)
             if data.get("kind") != "memory_tool":
-                remaining.append(line)
                 continue
             if data.get("action") == "batch":
                 result = self.apply_batch(
@@ -692,10 +695,13 @@ class L1MemoryStore:
                     write_approval=False,
                 )
             applied.append(result)
-        if remaining:
-            path.write_text("\n".join(remaining) + "\n", encoding="utf-8")
-        else:
-            path.unlink(missing_ok=True)
+            if line in remaining:
+                remaining.remove(line)
+            self._hot.write_pending_ops(
+                tenant_id,
+                user_id,
+                ("\n".join(remaining) + "\n") if remaining else "",
+            )
         return applied
 
     def get_live_entries(

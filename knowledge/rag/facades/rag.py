@@ -142,7 +142,19 @@ class RAGPortAdapter:
 
                 rewrite_queries = await _rewrite_queries(query, self._query_rewriter)
                 cache_payload = "|".join(sorted(rewrite_queries))
-                cache_key = get_cache_key(cache_payload, context.tenant_id)
+                cache_key = get_cache_key(
+                    cache_payload,
+                    context.tenant_id,
+                    user_id=context.user_id,
+                    acl=context.acl,
+                    plan={
+                        "path": "hybrid",
+                        "collection": self._collection,
+                        "top_k": resolved.top_k,
+                        "rerank_top_n": resolved.rerank_top_n,
+                        "rerank": self._rerank_model is not None,
+                    },
+                )
                 async with langfuse_stage(
                     "RAG.cache_get", input={"cache_key": cache_key}
                 ) as cache_attrs:
@@ -206,7 +218,19 @@ class RAGPortAdapter:
                 return bundle
 
             # 3. 缓存读取
-            cache_key = get_cache_key(query, context.tenant_id)
+            cache_key = get_cache_key(
+                query,
+                context.tenant_id,
+                user_id=context.user_id,
+                acl=context.acl,
+                plan={
+                    "path": "vector",
+                    "collection": self._collection,
+                    "top_k": resolved.top_k,
+                    "rerank_top_n": resolved.rerank_top_n,
+                    "rerank": self._rerank_model is not None,
+                },
+            )
             async with langfuse_stage(
                 "RAG.cache_get", input={"cache_key": cache_key}
             ) as cache_attrs:

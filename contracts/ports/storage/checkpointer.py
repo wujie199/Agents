@@ -30,3 +30,9 @@ class CheckpointerPort(Protocol):
         self, tenant_id: str, *, limit: int = 20
     ) -> List[dict]:
         ...
+
+    async def purge_user(
+        self, tenant_id: str, user_id: str, *, checkpoint_ns: str = ""
+    ) -> int:
+        """删除指定租户/用户的全部 checkpoint 线程。"""
+        ...

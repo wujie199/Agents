@@ -1,5 +1,25 @@
 from dataclasses import dataclass, field
 from typing import Optional, Set, List, Any
+from urllib.parse import quote
+
+
+def scoped_thread_prefix(tenant_id: str, user_id: str) -> str:
+    """租户/用户作用域前缀（与 ``scoped_thread_id`` 一致）。"""
+    return ":".join(
+        quote(str(part or ""), safe="") for part in (tenant_id, user_id)
+    ) + ":"
+
+
+def scoped_thread_id(tenant_id: str, user_id: str, session_id: str) -> str:
+    """构造含租户/用户维度的会话线程键。
+
+    Checkpointer 为进程级单例且仅按 thread_id 分桶；若只用 session_id，
+    不同租户/用户复用相同 session_id 会共享检查点。各段百分号转义，避免
+    分隔符歧义导致拼接碰撞。
+    """
+    return scoped_thread_prefix(tenant_id, user_id) + quote(
+        str(session_id or ""), safe=""
+    )
 
 
 @dataclass(frozen=True)
@@ -77,3 +97,8 @@ class RequestContext:
             raise ValueError("session_id is required")
         if not self.trace_id:
             raise ValueError("trace_id is required")
+
+    @property
+    def checkpoint_thread_id(self) -> str:
+        """LangGraph checkpoint 线程键（含 tenant/user 维度）。"""
+        return scoped_thread_id(self.tenant_id, self.user_id, self.session_id)
