@@ -66,12 +66,16 @@ _CROSS_SESSION_RE = re.compile(
     r"别的会话|其他会话|历史会话|上次会话|另一个会话|跨会话|所有会话",
 )
 
-# 技能意图（L3：显式技能/流程/模板）
+# 技能意图（L3：显式技能/流程/模板；含道路 CAD 绘图）
 _SKILL_RE = re.compile(
     r"技能|skill|"
     r"用.{0,12}技能|按.{0,12}技能|运行.{0,12}技能|执行.{0,12}技能|"
     r"用.*工具|执行.*流程|跑一下.*流程|"
     r"json_section|report_context|session_lookup|list_json_titles|"
+    r"road-straight|road-curve|road-intersection|road-roundabout|road-highway|"
+    r"画.{0,8}(直路|直线道路|弯道|圆曲线|路口|交叉口|丁字|环岛|转盘|高速|快速路)|"
+    r"绘制.{0,8}(道路|平面图|路网|路口|环岛)|"
+    r"道路平面图|CAD.{0,4}道路|draw_road|"
     r"模板|工作流|workflow",
     re.I,
 )

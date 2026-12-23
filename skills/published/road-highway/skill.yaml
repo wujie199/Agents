@@ -1,0 +1,29 @@
+skill_id: road-highway
+version: "1.0.0"
+title: 高速公路 / 快速路平面图
+summary: |
+  绘制高速公路 / 快速路 CAD 风格 SVG。
+  适用于中央分隔带、硬路肩、土路肩、防撞护栏。
+  详细参数见同目录 SKILL.md；调用 draw_road(road_type=highway)。
+triggers:
+  - 高速公路
+  - 快速路
+  - 硬路肩
+  - 防撞护栏
+trigger_regex:
+  - "画.*(高速|快速路)"
+required_tools:
+  - draw_road
+max_duration_seconds: 60
+acl:
+  - user
+  - cli
+  - test
+steps:
+  - action: draw
+    tool: draw_road
+    args_template:
+      road_type: "highway"
+      params: "$inputs.params"
+      caption: "$inputs.caption"
+    on_failure: abort

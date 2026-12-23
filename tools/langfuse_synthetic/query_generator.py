@@ -119,11 +119,13 @@ def load_models_role_config(
     role: str = "eval_generation_llm",
     config_dir: str | None = None,
 ) -> dict[str, str]:
-    """从 config/models.yml 读取 OpenAI 兼容 LLM 配置。"""
+    """从当前系统对应的 models YAML 读取 OpenAI 兼容 LLM 配置。"""
     import yaml
 
+    from infra.model.config_path import resolve_models_config
+
     cfg_dir = Path(config_dir or _repo_root() / "config")
-    path = cfg_dir / "models.yml"
+    path = Path(resolve_models_config(cfg_dir))
     with path.open(encoding="utf-8") as f:
         raw = yaml.safe_load(f) or {}
 

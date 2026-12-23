@@ -22,7 +22,14 @@ class LocalBgeReranker:
         device: Optional[str] = None,
         max_length: int = 512,
     ):
-        from sentence_transformers import CrossEncoder
+        try:
+            from sentence_transformers import CrossEncoder
+        except Exception as exc:
+            raise ImportError(
+                "本地 rerank 加载失败: "
+                f"{exc}. 若提示 huggingface-hub 版本不兼容，请执行: "
+                'pip install "huggingface-hub>=0.34.0,<1.0"'
+            ) from exc
 
         self._model_dir = str(
             Path(model_dir).resolve() if model_dir else DEFAULT_RERANK_MODEL

@@ -23,7 +23,14 @@ class LocalBgeEmbedding:
         device: Optional[str] = None,
         normalize_embeddings: bool = True,
     ):
-        from sentence_transformers import SentenceTransformer
+        try:
+            from sentence_transformers import SentenceTransformer
+        except Exception as exc:
+            raise ImportError(
+                "本地 embedding 加载失败: "
+                f"{exc}. 若提示 huggingface-hub 版本不兼容，请执行: "
+                'pip install "huggingface-hub>=0.34.0,<1.0"'
+            ) from exc
 
         if model_dir:
             resolved = Path(model_dir).expanduser()

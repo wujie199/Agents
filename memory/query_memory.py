@@ -108,7 +108,9 @@ def _build_memory(
     if use_llm:
         from infra.model.registry import ModelRegistry
 
-        models = ModelRegistry(config_path=f"{config_path}/models.yml")
+        from infra.model.config_path import resolve_models_config
+
+        models = ModelRegistry(config_path=resolve_models_config(config_path))
 
     index_port = None
     if with_rag_index:

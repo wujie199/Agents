@@ -33,8 +33,11 @@ def _default_hermes_mode(ctx: RunContext) -> str:
 def build_memory_tools(
     ctx: RunContext, chat_cfg: ChatAgentConfig
 ) -> List[StructuredTool]:
-    if not chat_cfg.enable_memory_tools and not getattr(
-        chat_cfg, "enable_web_search", False
+    enable_road = bool(getattr(chat_cfg, "enable_road_tools", False))
+    if (
+        not chat_cfg.enable_memory_tools
+        and not getattr(chat_cfg, "enable_web_search", False)
+        and not enable_road
     ):
         return []
 
@@ -66,6 +69,89 @@ def build_memory_tools(
                     "不用于检索本会话历史（用 session_search）。"
                 ),
             )
+        )
+
+    if enable_road:
+
+        async def draw_road(
+            road_type: str,
+            params: Any = "{}",
+            caption: str = "",
+        ) -> str:
+            """绘制 CAD 道路平面图，返回 JSON（含 svg/summary）。"""
+            from infra.tools.builtins.draw_road import draw_road as _draw_road
+
+            raw: dict[str, Any]
+            if isinstance(params, dict):
+                raw = params
+            elif isinstance(params, str):
+                try:
+                    parsed = json.loads(params or "{}")
+                    raw = parsed if isinstance(parsed, dict) else {}
+                except json.JSONDecodeError:
+                    return json.dumps(
+                        {"ok": False, "error": "params 必须是 JSON 对象或对象字符串"},
+                        ensure_ascii=False,
+                    )
+            else:
+                raw = {}
+            try:
+                out = _draw_road(
+                    road_type,
+                    raw,
+                    caption=caption or None,
+                )
+                out["ok"] = True
+                return json.dumps(out, ensure_ascii=False)
+            except Exception as exc:  # noqa: BLE001 — 工具错误回传给模型
+                return json.dumps(
+                    {"ok": False, "error": str(exc), "road_type": road_type},
+                    ensure_ascii=False,
+                )
+
+        async def list_road_types() -> str:
+            """列出 draw_road 支持的道路类型。"""
+            from infra.tools.builtins.draw_road import list_road_types as _list
+
+            return json.dumps(_list(), ensure_ascii=False)
+
+        async def workspace_info(detail: str = "brief") -> str:
+            """返回项目根目录、工作区与已发布 skills 摘要。"""
+            from infra.tools.builtins.workspace_info import (
+                workspace_info as _info,
+            )
+
+            return _info(detail=detail)
+
+        tools.extend(
+            [
+                StructuredTool.from_function(
+                    coroutine=draw_road,
+                    name="draw_road",
+                    description=(
+                        "绘制 CAD 风格道路平面图并返回 JSON（road_type/svg/summary/meta）。"
+                        "road_type: straight|curve|intersection|roundabout|highway；"
+                        "params 为 JSON 对象字符串（单位：米），如 "
+                        '\'{"length":120,"lanes":2}\'；'
+                        "caption 可选图面标题。"
+                        "界面会展示 SVG，回复用户时不要粘贴源码，只做中文总结。"
+                    ),
+                ),
+                StructuredTool.from_function(
+                    coroutine=list_road_types,
+                    name="list_road_types",
+                    description="列出 draw_road 支持的道路类型与中文说明。",
+                ),
+                StructuredTool.from_function(
+                    coroutine=workspace_info,
+                    name="workspace_info",
+                    description=(
+                        "返回项目根、workspace、skills 列表。"
+                        "用户问「项目在哪 / 有哪些技能」时先调用。"
+                        "detail=brief|full。"
+                    ),
+                ),
+            ]
         )
 
     if not chat_cfg.enable_memory_tools:

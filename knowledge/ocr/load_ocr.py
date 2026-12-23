@@ -1,4 +1,4 @@
-"""OCR 模型权重目录与校验（默认 /Volumes/wj/model/ocr，可用 OCR_MODEL_ROOT 覆盖）。"""
+"""OCR 模型权重目录与校验（Mac 默认 /Volumes/wj/model/ocr，Windows 默认 D:/AI_coding/ocr，可用 OCR_MODEL_ROOT 覆盖）。"""
 
 from __future__ import annotations
 

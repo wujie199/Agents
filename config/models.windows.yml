@@ -1,0 +1,106 @@
+# Windows 模型配置 — 对话走云端；embedding/OCR 使用本机路径
+# Mac / Linux 仍使用 config/models.yml
+# 环境变量（可选覆盖）：MODELS_CONFIG、LOCAL_LLM_*、RAG_EMBEDDING_MODEL_PATH、
+#           RAG_RERANK_MODEL_PATH、OCR_MODEL_ROOT
+# api_key 可直接写在 instances 中（dev）；生产建议改用 api_key_env
+
+providers:
+  dashscope:
+    base_url: https://dashscope.aliyuncs.com/compatible-mode/v1
+  openai:
+    base_url: https://api.openai.com/v1
+  glodon:
+    base_url: https://copilot.glodon.com/api/cvforce/aishop/v1
+
+instances:
+  dashscope_chat:
+    kind: llm
+    provider: openai
+    model_name: Atmropfyz6hxe
+    api_key_env: GLODON_API_KEY
+    base_url: https://copilot.glodon.com/api/cvforce/aishop/v1
+    timeout: 120
+
+  ollama_chat:
+    kind: llm
+    provider: openai
+    model_name: qwen3:4b
+    model_name_env: LOCAL_LLM_MODEL
+    api_key: ollama
+    api_key_env: LOCAL_LLM_API_KEY
+    base_url: http://127.0.0.1:11434/v1
+    base_url_env: LOCAL_LLM_BASE_URL
+    timeout: 120
+
+  embedding_bge:
+    kind: embedding
+    provider: local_bge
+    model_path: D:/AI_coding/ocr/bge-small-zh-v1.5
+    normalize: true
+
+  rerank_bge:
+    kind: rerank
+    provider: local_bge
+    model_path: D:/AI_coding/ocr/bge-reranker-base
+
+  ocr_paddle:
+    kind: ocr
+    provider: paddleocr
+    model_root: D:/AI_coding/ocr
+
+roles:
+  main_llm:
+    instance: dashscope_chat
+    context_window_tokens: 128000
+    fallback_chain: []
+    resilience:
+      max_retries: 2
+      retry_on_status: [502, 503, 504]
+      circuit_breaker:
+        failure_threshold: 5
+        recovery_timeout: 60
+
+  router_llm:
+    instance: dashscope_chat
+    fallback_chain: []
+    resilience:
+      max_retries: 2
+      retry_on_status: [502, 503, 504]
+      circuit_breaker:
+        failure_threshold: 5
+        recovery_timeout: 60
+
+  memory_summarizer_llm:
+    instance: dashscope_chat
+    fallback_chain: []
+    resilience:
+      max_retries: 2
+      circuit_breaker:
+        failure_threshold: 3
+        recovery_timeout: 30
+
+  embedding:
+    instance: embedding_bge
+    cache:
+      enabled: true
+      ttl_seconds: 86400
+
+  rerank:
+    instance: rerank_bge
+
+  ocr:
+    instance: ocr_paddle
+
+  eval_generation_llm:
+    instance: dashscope_chat
+    fallback_chain: []
+    resilience:
+      max_retries: 2
+      retry_on_status: [502, 503, 504]
+
+  eval_judge_llm:
+    instance: dashscope_chat
+    fallback_chain: []
+    resilience:
+      max_retries: 2
+      retry_on_status: [502, 503, 504]

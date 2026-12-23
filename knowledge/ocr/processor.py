@@ -1,7 +1,7 @@
 """
 OCR 处理器：委托 UniversalOcrPipeline（版面 → det/rec → 表格/公式 → QC）。
 
-本地模型目录见 knowledge/ocr/load_ocr.py（默认 OCR_MODEL_ROOT=/Volumes/wj/model/ocr）。
+本地模型目录见 knowledge/ocr/load_ocr.py（Mac 默认 /Volumes/wj/model/ocr，Windows 默认 D:/AI_coding/ocr）。
 """
 
 from __future__ import annotations

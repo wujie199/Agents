@@ -36,7 +36,9 @@ async def main() -> int:
 
     from infra.model.registry import ModelRegistry
 
-    reg = ModelRegistry(config_path=str(REPO_ROOT / "config" / "models.yml"))
+    from infra.model.config_path import resolve_models_config
+
+    reg = ModelRegistry(config_path=resolve_models_config(REPO_ROOT / "config"))
     llm = reg.get_model("main_llm")
     try:
         response = await llm.ainvoke(

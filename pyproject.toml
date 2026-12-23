@@ -56,6 +56,15 @@ eval = [
 ]
 web = [
   "ddgs>=9.0",
+  "gradio>=4.44",
+  # Gradio 6 默认会把 huggingface-hub 升到 2.x，本地 embedding 需要 <1.0
+  "huggingface-hub>=0.34.0,<1.0",
+]
+rag = [
+  "sentence-transformers>=3.0",
+  "transformers>=4.51,<5",
+  "huggingface-hub>=0.34.0,<1.0",
+  "chromadb",
 ]
 
 [tool.pytest.ini_options]

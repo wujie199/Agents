@@ -1,27 +1,47 @@
-"""外置模型盘挂载检测与用户提醒（不自动下载权重）。"""
+"""模型盘挂载检测与用户提醒（不自动下载权重）。
+
+Mac 默认外置盘 /Volumes/wj/model；Windows 默认 D:/AI_coding/ocr。
+"""
 
 from __future__ import annotations
 
 import logging
+import sys
 from pathlib import Path
 
 _log = logging.getLogger(__name__)
 
-DEFAULT_MODEL_VOLUME = Path("/Volumes/wj")
-DEFAULT_MODEL_ROOT = DEFAULT_MODEL_VOLUME / "model"
-DEFAULT_OCR_MODEL_ROOT = DEFAULT_MODEL_ROOT / "ocr"
-DEFAULT_EMBEDDING_MODEL = DEFAULT_MODEL_ROOT / "embedding" / "bge-small-zh-v1.5"
-DEFAULT_RERANK_MODEL = DEFAULT_MODEL_ROOT / "rerank" / "bge-reranker-base"
+_IS_WINDOWS = sys.platform.startswith("win")
+
+if _IS_WINDOWS:
+    DEFAULT_MODEL_VOLUME = Path("D:/AI_coding")
+    DEFAULT_MODEL_ROOT = Path("D:/AI_coding/ocr")
+    DEFAULT_OCR_MODEL_ROOT = DEFAULT_MODEL_ROOT
+    DEFAULT_EMBEDDING_MODEL = DEFAULT_MODEL_ROOT / "bge-small-zh-v1.5"
+    DEFAULT_RERANK_MODEL = DEFAULT_MODEL_ROOT / "bge-reranker-base"
+    # 不扫描 OCR/embedding 目录，避免把向量模型误判为对话 HF 权重
+    DEFAULT_LOCAL_LLM_ROOT = Path("D:/AI_coding/models/llm")
+else:
+    DEFAULT_MODEL_VOLUME = Path("/Volumes/wj")
+    DEFAULT_MODEL_ROOT = DEFAULT_MODEL_VOLUME / "model"
+    DEFAULT_OCR_MODEL_ROOT = DEFAULT_MODEL_ROOT / "ocr"
+    DEFAULT_EMBEDDING_MODEL = DEFAULT_MODEL_ROOT / "embedding" / "bge-small-zh-v1.5"
+    DEFAULT_RERANK_MODEL = DEFAULT_MODEL_ROOT / "rerank" / "bge-reranker-base"
+    DEFAULT_LOCAL_LLM_ROOT = DEFAULT_MODEL_ROOT / "llm"
 
 # 本地对话：外置盘 HF 权重 / 已运行的 Ollama·vLLM（本项目不会 pull / 下载）
-DEFAULT_LOCAL_LLM_ROOT = DEFAULT_MODEL_ROOT / "llm"
 DEFAULT_LOCAL_LLM_BASE_URL = "http://127.0.0.1:11434/v1"
 DEFAULT_CLOUD_CHAT_MODEL = "qwen3.7-plus"
 
 
 def external_volume_name(path: Path | str) -> str | None:
+    text = str(path).replace("\\", "/")
+    if text.startswith("/Volumes/"):
+        bits = [part for part in text.split("/") if part]
+        if len(bits) >= 2 and bits[0] == "Volumes":
+            return bits[1]
     p = Path(path)
-    if len(p.parts) >= 3 and p.parts[0] == "/" and p.parts[1] == "Volumes":
+    if len(p.parts) >= 3 and p.parts[0] in ("/", "\\") and p.parts[1] == "Volumes":
         return p.parts[2]
     return None
 

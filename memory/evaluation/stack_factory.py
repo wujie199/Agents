@@ -114,6 +114,8 @@ def try_load_models(config_dir: str = "config") -> Any:
     try:
         from infra.model.registry import ModelRegistry
 
-        return ModelRegistry(config_path=f"{config_dir}/models.yml")
+        from infra.model.config_path import resolve_models_config
+
+        return ModelRegistry(config_path=resolve_models_config(config_dir))
     except Exception:
         return None

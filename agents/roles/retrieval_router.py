@@ -276,8 +276,14 @@ def should_use_direct_llm_for_intent(
     del rag_evidence_hit  # 主路径不因 miss 改走 ReAct
     if force_direct:
         return True
-    # 行动层：仅 skill / profile 在启用记忆工具时走 ReAct
-    if intent in ("skill", "profile"):
+    # 行动层：skill / profile 在启用记忆或道路工具时走 ReAct
+    if intent == "skill":
+        return not (
+            bool(cfg.enable_memory_tools)
+            or bool(getattr(cfg, "enable_road_tools", False))
+            or bool(cfg.enable_skill_tools)
+        )
+    if intent == "profile":
         return not bool(cfg.enable_memory_tools)
     # 主路径 A：问答/回忆/寒暄一律直连
     if intent in (

@@ -53,6 +53,9 @@ def test_skills_profile_auto_extract(monkeypatch):
         "按 report_context 技能生成报告",
         "执行会话查找流程",
         "跑一下 list_json_titles 工作流",
+        "画一段直线道路平面图",
+        "绘制环岛 CAD",
+        "用 draw_road 画弯道",
     ],
 )
 def test_skill_query_patterns(query):

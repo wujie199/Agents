@@ -1,0 +1,31 @@
+skill_id: road-straight
+version: "1.0.0"
+title: 直线 / 城市道路平面图
+summary: |
+  绘制直线道路 / 城市道路 CAD 风格 SVG。
+  适用于直路、双向车道、路幅横断面、人行道、路肩、中央分隔带、斑马线。
+  详细参数见同目录 SKILL.md；调用 draw_road(road_type=straight)。
+triggers:
+  - 直线道路
+  - 城市道路
+  - 直路
+  - 路幅
+  - 双向车道
+trigger_regex:
+  - "画.*直(线|路)"
+  - "城市.*道路"
+required_tools:
+  - draw_road
+max_duration_seconds: 60
+acl:
+  - user
+  - cli
+  - test
+steps:
+  - action: draw
+    tool: draw_road
+    args_template:
+      road_type: "straight"
+      params: "$inputs.params"
+      caption: "$inputs.caption"
+    on_failure: abort

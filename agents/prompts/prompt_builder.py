@@ -73,9 +73,13 @@ CLARIFY_HINT = (
 )
 
 SKILL_TOOL_HINT = (
-    "【工具提示】用户要使用 L3 技能/流程。请先 skill_search 查找匹配技能，"
-    "再 run_skill(skill_id, inputs) 执行；inputs 为 JSON 对象字符串。"
+    "【工具提示】用户要使用 L3 技能/流程。"
+    "若是画道路/路口/环岛/高速平面图：直接调用 draw_road"
+    "（road_type=straight|curve|intersection|roundabout|highway，params 为米制参数对象）；"
+    "也可先 skill_search 匹配 road-* 技能再 run_skill。"
+    "其它流程：先 skill_search，再 run_skill(skill_id, inputs)；inputs 为 JSON 对象字符串。"
     "若上方【可用技能】已有候选，可直接选用其 skill_id。"
+    "draw_road 成功后界面会展示 SVG，回复中不要粘贴 SVG 源码，只用中文简述图面。"
     "不要只描述步骤而不调用工具。"
 )
 

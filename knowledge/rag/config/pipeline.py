@@ -55,11 +55,13 @@ class RagPipelineConfig:
 
 
 def warn_model_instances(config_dir: str = "config") -> None:
-    """外置盘未挂载时打印提醒（模型路径来自 config/models.yml）。"""
+    """模型路径未就绪时打印提醒（路径来自当前系统的 models 配置）。"""
     try:
         from infra.model.registry import ModelRegistry
 
-        reg = ModelRegistry(config_path=str(Path(config_dir) / "models.yml"))
+        from infra.model.config_path import resolve_models_config
+
+        reg = ModelRegistry(config_path=resolve_models_config(config_dir))
         emb = reg._get_profile_for_role("embedding")
         if emb.provider == "local_bge" and emb.model_path:
             warn_if_unmounted(
@@ -105,7 +107,7 @@ def compute_index_config_hash(cfg: RagPipelineConfig) -> str:
 
 
 def _apply_rag_env_overrides(cfg: RagPipelineConfig) -> RagPipelineConfig:
-    """环境变量覆盖检索行为（模型路径见 config/models.yml + ModelRegistry）。"""
+    """环境变量覆盖检索行为（模型路径见当前系统 models 配置 + ModelRegistry）。"""
     retrieval_updates: dict = {}
     if os.environ.get("RAG_USE_MOCK_RERANK_FALLBACK", "").lower() in (
         "0",

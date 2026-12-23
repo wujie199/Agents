@@ -103,6 +103,8 @@ class ChatAgentConfig:
     # on_weak|on_miss|always|never — 企业默认 on_weak（弱相关/未命中才外搜）
     web_search_policy: str = "on_weak"
     web_search_prefetch_max_results: int = 5
+    # 道路 CAD / workspace_info（自 DSH 迁入，行动层 ReAct 可调）
+    enable_road_tools: bool = True
     # RAG 可用命中：强命中最低分 + 问题内容词须出现在证据中
     rag_strong_min_score: float = 0.75
     rag_relevance_require_all_terms: bool = True
@@ -441,6 +443,9 @@ def load_chat_config(
                 "web_search_prefetch_max_results",
                 _DEFAULT.web_search_prefetch_max_results,
             )
+        ),
+        enable_road_tools=bool(
+            chat.get("enable_road_tools", _DEFAULT.enable_road_tools)
         ),
         rag_strong_min_score=float(
             chat.get("rag_strong_min_score", _DEFAULT.rag_strong_min_score)

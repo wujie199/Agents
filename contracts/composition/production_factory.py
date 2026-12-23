@@ -295,8 +295,9 @@ def build_production_context(
     )
 
     # ── 模型 ──
+    from infra.model.config_path import resolve_models_config
     from infra.model.registry import ModelRegistry
-    models = ModelRegistry(config_path=f"{config_dir}/models.yml")
+    models = ModelRegistry(config_path=resolve_models_config(config_dir))
 
     # ── RAG 栈 ──
     stack = build_rag_stack(
@@ -405,8 +406,9 @@ def build_development_context(
     mcp = EnterpriseMCPAdapter(config_path=f"{config_dir}/mcp_servers.yml")
 
     # ── 模型 ──
+    from infra.model.config_path import resolve_models_config
     from infra.model.registry import ModelRegistry
-    models = ModelRegistry(config_path=f"{config_dir}/models.yml")
+    models = ModelRegistry(config_path=resolve_models_config(config_dir))
 
     # ── RAG 栈（开发路径） ──
     chroma_dir, rag_data_dir = _resolve_dev_rag_paths(data_dir)

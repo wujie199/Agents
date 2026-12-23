@@ -16,10 +16,11 @@ def find_libreoffice() -> str | None:
         path = shutil.which(name)
         if path:
             return path
-    # Windows 常见安装路径
+    # Windows 常见安装路径（含本机解压目录）
     candidates = [
         Path(r"C:\Program Files\LibreOffice\program\soffice.exe"),
         Path(r"C:\Program Files (x86)\LibreOffice\program\soffice.exe"),
+        Path(r"D:\AI_coding\LibreOffice\program\soffice.exe"),
     ]
     for p in candidates:
         if p.is_file():

@@ -1,3 +1,5 @@
+import sys
+
 import pytest
 import asyncio
 from contracts.domain.context import RequestContext
@@ -11,17 +13,25 @@ from infra.storage.adapters.chroma.vector_adapter import ChromaVectorAdapter
 
 class TestModelRegistry:
     def test_load_config(self):
-        registry = ModelRegistry(config_path="config/models.yml")
+        registry = ModelRegistry()
         assert registry is not None
+        if sys.platform.startswith("win"):
+            assert "models.windows.yml" in str(registry._config_path).replace("\\", "/")
+            assert "/Volumes/wj" not in (registry._profiles["embedding_bge"].model_path or "")
 
     def test_main_llm_cloud_fallback_when_no_local(self, tmp_path, monkeypatch):
         monkeypatch.setenv("LOCAL_LLM_ROOT", str(tmp_path / "none"))
         monkeypatch.setenv("LOCAL_LLM_BASE_URL", "http://127.0.0.1:59999/v1")
-        registry = ModelRegistry(config_path="config/models.yml")
+        registry = ModelRegistry()
         role = registry._roles.get("main_llm")
         assert role is not None
-        assert role.profile == "dashscope_chat"
-        assert registry._profiles["dashscope_chat"].model_name == "qwen3.6-plus"
+        if sys.platform.startswith("win"):
+            assert role.profile == "dashscope_chat"
+            assert role.fallback_chain == []
+            assert "/Volumes/wj" not in (registry._profiles["embedding_bge"].model_path or "")
+        else:
+            assert role.profile == "dashscope_chat"
+            assert registry._profiles["dashscope_chat"].model_name == "Atmropfyz6hxe"
 
     def test_main_llm_local_hf_when_weights_present(self, tmp_path, monkeypatch):
         root = tmp_path / "llm"
@@ -30,15 +40,21 @@ class TestModelRegistry:
         (model / "config.json").write_text("{}", encoding="utf-8")
         (model / "model.safetensors").write_bytes(b"x")
         monkeypatch.setenv("LOCAL_LLM_ROOT", str(root))
-        registry = ModelRegistry(config_path="config/models.yml")
+        registry = ModelRegistry()
         role = registry._roles.get("main_llm")
-        assert role.profile == "dashscope_chat"
-        router = registry._roles.get("router_llm")
-        assert router.profile == "local_hf_chat"
-        assert "dashscope_chat" in (router.fallback_chain or [])
+        if sys.platform.startswith("win"):
+            assert role.profile == "dashscope_chat"
+            router = registry._roles.get("router_llm")
+            assert router.profile == "dashscope_chat"
+            assert "/Volumes/wj" not in (registry._profiles["embedding_bge"].model_path or "")
+        else:
+            assert role.profile == "dashscope_chat"
+            router = registry._roles.get("router_llm")
+            assert router.profile == "local_hf_chat"
+            assert "dashscope_chat" in (router.fallback_chain or [])
 
     def test_get_model_info(self):
-        registry = ModelRegistry(config_path="config/models.yml")
+        registry = ModelRegistry()
         
         try:
             info = registry.get_model_info("main_llm")
@@ -47,7 +63,7 @@ class TestModelRegistry:
             pytest.skip("main_llm role not configured")
     
     def test_health(self):
-        registry = ModelRegistry(config_path="config/models.yml")
+        registry = ModelRegistry()
         health = registry.health()
         assert "roles" in health
 

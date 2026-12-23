@@ -15,9 +15,10 @@ def ensure_model_registry(
 ) -> Any:
     if models is not None:
         return models
+    from infra.model.config_path import resolve_models_config
     from infra.model.registry import ModelRegistry
 
-    return ModelRegistry(config_path=f"{config_dir}/models.yml")
+    return ModelRegistry(config_path=resolve_models_config(config_dir))
 
 
 def apply_models_to_rag_config(
@@ -30,4 +31,19 @@ def apply_models_to_rag_config(
     ocr_root = registry.get_ocr_model_root()
     if ocr_root:
         cfg = replace(cfg, ingest=replace(cfg.ingest, ocr_model_root=ocr_root))
+    try:
+        emb = registry._get_profile_for_role("embedding")
+        if getattr(emb, "model_path", None):
+            cfg = replace(
+                cfg,
+                embedding=replace(cfg.embedding, model_path=emb.model_path),
+            )
+        rerank = registry._get_profile_for_role("rerank")
+        if getattr(rerank, "model_path", None):
+            cfg = replace(
+                cfg,
+                rerank=replace(cfg.rerank, model_path=rerank.model_path),
+            )
+    except Exception:
+        pass
     return cfg, registry

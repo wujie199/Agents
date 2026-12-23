@@ -15,13 +15,22 @@ _HTML_EXTENSIONS = {".html", ".htm"}
 
 
 def _find_soffice() -> Optional[str]:
+    env_path = (os.environ.get("LIBREOFFICE_PATH") or "").strip()
+    if env_path and os.path.isfile(env_path):
+        return env_path
     for name in ("soffice", "libreoffice"):
         path = shutil.which(name)
         if path:
             return path
-    mac_path = "/Applications/LibreOffice.app/Contents/MacOS/soffice"
-    if os.path.isfile(mac_path):
-        return mac_path
+    candidates = [
+        "/Applications/LibreOffice.app/Contents/MacOS/soffice",
+        r"C:\Program Files\LibreOffice\program\soffice.exe",
+        r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
+        r"D:\AI_coding\LibreOffice\program\soffice.exe",
+    ]
+    for candidate in candidates:
+        if os.path.isfile(candidate):
+            return candidate
     return None
 
 
@@ -52,6 +61,7 @@ def convert_to_pdf(
     if not soffice:
         raise RuntimeError(
             "未找到 LibreOffice (soffice)。请安装:\n"
+            "  Windows: winget install TheDocumentFoundation.LibreOffice\n"
             "  macOS: brew install --cask libreoffice\n"
             "  Ubuntu: sudo apt-get install libreoffice"
         )

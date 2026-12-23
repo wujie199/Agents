@@ -1,8 +1,8 @@
-# 模型配置 — 唯一真相源
+# 模型配置 — Mac / Linux 真相源（Windows 见 models.windows.yml）
 # instances：每类模型物理配置只定义一次
 # roles：业务职责映射（可独立 fallback / 限流）
 #
-# 环境变量（可选覆盖）：LOCAL_LLM_*、RAG_EMBEDDING_MODEL_PATH、
+# 环境变量（可选覆盖）：MODELS_CONFIG、LOCAL_LLM_*、RAG_EMBEDDING_MODEL_PATH、
 #           RAG_RERANK_MODEL_PATH、OCR_MODEL_ROOT
 # api_key 可直接写在 instances 中（dev）；生产建议改用 api_key_env
 

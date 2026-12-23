@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -34,7 +35,14 @@ def _ctx() -> RunContext:
 
 
 def test_build_memory_tools_disabled():
-    tools = build_memory_tools(_ctx(), ChatAgentConfig(enable_memory_tools=False))
+    tools = build_memory_tools(
+        _ctx(),
+        ChatAgentConfig(
+            enable_memory_tools=False,
+            enable_web_search=False,
+            enable_road_tools=False,
+        ),
+    )
     assert tools == []
 
 
@@ -46,6 +54,7 @@ def test_build_memory_tools_full_stack():
             enable_skill_tools=True,
             enable_l4_tools=True,
             enable_web_search=False,
+            enable_road_tools=True,
         ),
     )
     names = {t.name for t in tools}
@@ -57,6 +66,9 @@ def test_build_memory_tools_full_stack():
         "run_skill",
         "resolve_entity",
         "fetch_profile_facts",
+        "draw_road",
+        "list_road_types",
+        "workspace_info",
     }
 
 
@@ -68,10 +80,39 @@ def test_build_memory_tools_l2_only():
             enable_skill_tools=False,
             enable_l4_tools=False,
             enable_web_search=False,
+            enable_road_tools=False,
         ),
     )
     names = {t.name for t in tools}
     assert names == {"session_search", "remember_user_fact", "memory"}
+
+
+def test_build_memory_tools_road_only():
+    tools = build_memory_tools(
+        _ctx(),
+        ChatAgentConfig(
+            enable_memory_tools=False,
+            enable_web_search=False,
+            enable_road_tools=True,
+        ),
+    )
+    names = {t.name for t in tools}
+    assert names == {"draw_road", "list_road_types", "workspace_info"}
+
+
+@pytest.mark.asyncio
+async def test_draw_road_tool_via_memory_tools():
+    tools = build_memory_tools(
+        _ctx(),
+        ChatAgentConfig(enable_memory_tools=False, enable_road_tools=True),
+    )
+    by_name = {t.name: t for t in tools}
+    out = await by_name["draw_road"].ainvoke(
+        {"road_type": "straight", "params": {"length": 80, "lanes": 2}}
+    )
+    payload = json.loads(out)
+    assert payload["ok"] is True
+    assert payload["svg"].startswith("<svg")
 
 
 @pytest.mark.asyncio

@@ -1,0 +1,28 @@
+skill_id: road-roundabout
+version: "1.0.0"
+title: 环岛平面图
+summary: |
+  绘制环岛 / 环形交叉口 CAD 风格 SVG。
+  适用于中心岛、环道、进出口道、渠化岛。
+  详细参数见同目录 SKILL.md；调用 draw_road(road_type=roundabout)。
+triggers:
+  - 环岛
+  - 环形交叉口
+  - 转盘
+trigger_regex:
+  - "画.*(环岛|转盘|环形交叉)"
+required_tools:
+  - draw_road
+max_duration_seconds: 60
+acl:
+  - user
+  - cli
+  - test
+steps:
+  - action: draw
+    tool: draw_road
+    args_template:
+      road_type: "roundabout"
+      params: "$inputs.params"
+      caption: "$inputs.caption"
+    on_failure: abort

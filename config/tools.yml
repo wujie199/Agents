@@ -1,3 +1,5 @@
 # 可选工具注册表（ToolPortAdapter）；内置工具在代码中自动注册
 # web_search：DuckDuckGo，见 infra/tools/builtins/web_search.py
+# draw_road / list_road_types：道路 CAD SVG，见 infra/tools/builtins/draw_road.py
+# workspace_info：项目/技能摘要，见 infra/tools/builtins/workspace_info.py
 tools: []

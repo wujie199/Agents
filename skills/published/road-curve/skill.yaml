@@ -1,0 +1,29 @@
+skill_id: road-curve
+version: "1.0.0"
+title: 圆曲线 / 弯道平面图
+summary: |
+  绘制弯道 / 圆曲线 CAD 风格 SVG。
+  适用于转弯路段、半径 R、转角/偏角、切线长等曲线要素。
+  详细参数见同目录 SKILL.md；调用 draw_road(road_type=curve)。
+triggers:
+  - 弯道
+  - 圆曲线
+  - 转弯
+  - 圆弧道路
+trigger_regex:
+  - "画.*(弯道|圆曲线|转弯)"
+required_tools:
+  - draw_road
+max_duration_seconds: 60
+acl:
+  - user
+  - cli
+  - test
+steps:
+  - action: draw
+    tool: draw_road
+    args_template:
+      road_type: "curve"
+      params: "$inputs.params"
+      caption: "$inputs.caption"
+    on_failure: abort

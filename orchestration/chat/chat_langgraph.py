@@ -38,6 +38,39 @@ from orchestration.runtime.adapters.langgraph.engine import LangGraphRuntime
 from orchestration.workflows.chat.graph_def import build_chat_langgraph_workflow
 
 
+def _extract_draw_road_drawing(tool_output: Any) -> Optional[dict[str, Any]]:
+    """从 draw_road 工具输出中提取 {svg, summary, road_type}。"""
+    payload: Any = tool_output
+    if hasattr(tool_output, "content"):
+        payload = getattr(tool_output, "content")
+    if isinstance(payload, (list, tuple)) and payload:
+        first = payload[0]
+        if isinstance(first, dict) and "text" in first:
+            payload = first.get("text")
+        else:
+            payload = first
+    if isinstance(payload, str):
+        text = payload.strip()
+        if not text.startswith("{"):
+            return None
+        try:
+            payload = json.loads(text)
+        except json.JSONDecodeError:
+            return None
+    if not isinstance(payload, dict):
+        return None
+    svg = payload.get("svg")
+    if not isinstance(svg, str) or "<svg" not in svg.lower():
+        return None
+    if payload.get("ok") is False:
+        return None
+    return {
+        "road_type": str(payload.get("road_type") or ""),
+        "svg": svg,
+        "summary": str(payload.get("summary") or ""),
+    }
+
+
 @dataclass
 class ChatLangGraphSession:
     """一次 REPL 会话持有的已编译图。"""
@@ -359,6 +392,11 @@ async def stream_chat_turn_langgraph_events(
                         {"type": "status", "text": "🔍 正在联网搜索…"},
                         ensure_ascii=False,
                     )
+                elif tool_name == "draw_road":
+                    yield json.dumps(
+                        {"type": "status", "text": "🛣️ 正在绘制道路平面图…"},
+                        ensure_ascii=False,
+                    )
                 elif tool_name:
                     yield json.dumps(
                         {"type": "status", "text": f"🔧 正在调用工具 {tool_name}…"},
@@ -366,7 +404,20 @@ async def stream_chat_turn_langgraph_events(
                     )
             if kind == "on_tool_end":
                 tool_name = str(event.get("name") or "")
-                if tool_name == "web_search":
+                if tool_name == "draw_road":
+                    drawing = _extract_draw_road_drawing(
+                        (event.get("data") or {}).get("output")
+                    )
+                    if drawing:
+                        yield json.dumps(
+                            {"type": "drawing", **drawing},
+                            ensure_ascii=False,
+                        )
+                    yield json.dumps(
+                        {"type": "status", "text": "✅ 道路图绘制完成，正在整理回答…"},
+                        ensure_ascii=False,
+                    )
+                elif tool_name == "web_search":
                     yield json.dumps(
                         {"type": "status", "text": "✅ 搜索完成，正在整理回答…"},
                         ensure_ascii=False,

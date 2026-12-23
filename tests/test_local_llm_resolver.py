@@ -47,11 +47,19 @@ def test_registry_cloud_when_no_local(tmp_path, monkeypatch):
     monkeypatch.setenv("LOCAL_LLM_BASE_URL", "http://127.0.0.1:59999/v1")
     from infra.model.registry import ModelRegistry
 
-    reg = ModelRegistry(config_path="config/models.yml")
+    import sys
+
+    reg = ModelRegistry()
     role = reg._roles["main_llm"]
-    assert role.profile == "dashscope_chat"
-    assert role.fallback_chain == []
-    router = reg._roles["router_llm"]
-    assert router.profile == "dashscope_chat"
-    assert router.fallback_chain == []
-    assert reg._profiles["dashscope_chat"].model_name == "qwen3.6-27b"
+    if sys.platform.startswith("win"):
+        assert "models.windows.yml" in str(reg._config_path).replace("\\", "/")
+        assert "/Volumes/wj" not in (reg._profiles["embedding_bge"].model_path or "")
+        assert role.profile == "dashscope_chat"
+        assert role.fallback_chain == []
+    else:
+        assert role.profile == "dashscope_chat"
+        assert role.fallback_chain == []
+        router = reg._roles["router_llm"]
+        assert router.profile == "dashscope_chat"
+        assert router.fallback_chain == []
+        assert reg._profiles["dashscope_chat"].model_name == "Atmropfyz6hxe"

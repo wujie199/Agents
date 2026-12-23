@@ -1,0 +1,25 @@
+skill_id: workspace-overview
+version: "1.0.0"
+title: 工作区概览
+summary: |
+  快速了解当前项目根目录、workspace 与已发布 skills。
+  动手改文件前可先调用 workspace_info。
+triggers:
+  - 工作区
+  - 项目在哪
+  - 有哪些技能
+trigger_regex:
+  - "工作区|项目根|有哪些技能"
+required_tools:
+  - workspace_info
+max_duration_seconds: 30
+acl:
+  - user
+  - cli
+  - test
+steps:
+  - action: info
+    tool: workspace_info
+    args_template:
+      detail: "$inputs.detail"
+    on_failure: abort

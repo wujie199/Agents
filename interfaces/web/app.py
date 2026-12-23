@@ -3,7 +3,7 @@
 
 启动:
   cd /path/to/Agents
-  pip install gradio
+  pip install "gradio>=4.44" "huggingface-hub>=0.34.0,<1.0"
   python interfaces/web/app.py
   python interfaces/web/app.py --port 7861
   python interfaces/web/app.py --debug          # 详细日志（thinking / httpx 等）
@@ -328,6 +328,32 @@ def _format_retrieval_markdown(
     if mem_md:
         parts.append(mem_md)
     return "\n".join(parts)
+
+
+def _sanitize_road_svg(svg: str) -> str:
+    """去掉 script / on* 事件，降低 SVG 注入风险。"""
+    import re
+
+    text = svg or ""
+    text = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", "", text, flags=re.I)
+    text = re.sub(r"\son[a-z]+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)", "", text, flags=re.I)
+    return text.strip()
+
+
+def _format_road_drawing_html(drawing: dict) -> str:
+    """将 draw_road 事件渲染为可滚动 CAD 图纸卡片（HTML）。"""
+    svg = _sanitize_road_svg(str(drawing.get("svg") or ""))
+    if "<svg" not in svg.lower():
+        return ""
+    summary = str(drawing.get("summary") or "").strip()
+    road_type = str(drawing.get("road_type") or "").strip()
+    title = summary or (f"道路平面图（{road_type}）" if road_type else "道路平面图")
+    return (
+        f'<details open><summary>🛣️ {title}</summary>'
+        f'<div style="max-width:100%;overflow:auto;border:1px solid #ddd;'
+        f'border-radius:8px;padding:8px;background:#fafafa;margin:8px 0;">'
+        f"{svg}</div></details>"
+    )
 
 
 def _format_sidebar_markdown(
@@ -1372,6 +1398,7 @@ def build_ui() -> gr.Blocks:
                 partial_history.append({"role": "assistant", "content": "⏳ 连接中..."})
                 yield partial_history, "", ""
                 first_chunk = True
+                drawing_blocks: list[str] = []
                 async for text, rag_md in chat_stream(message, history, tid, uid, sid, rag):
                     # 处理 status 事件：更新占位状态文本
                     if text.startswith('{"type":"status"') or text.startswith('{"type": "status"'):
@@ -1379,9 +1406,24 @@ def build_ui() -> gr.Blocks:
                             status_event = json.loads(text)
                             status_text = status_event.get("text", "")
                             if status_text:
-                                partial_history[-1]["content"] = status_text
+                                prefix = "".join(drawing_blocks)
+                                partial_history[-1]["content"] = (
+                                    f"{prefix}\n\n{status_text}" if prefix else status_text
+                                )
                                 yield partial_history, "", ""
                         except (json.JSONDecodeError, KeyError):
+                            pass
+                        continue
+                    # draw_road SVG：插入可滚动图纸卡片，再继续流式正文
+                    if text.startswith('{"type":"drawing"') or text.startswith('{"type": "drawing"'):
+                        try:
+                            drawing = json.loads(text)
+                            block = _format_road_drawing_html(drawing)
+                            if block:
+                                drawing_blocks.append(block)
+                                partial_history[-1]["content"] = "\n\n".join(drawing_blocks)
+                                yield partial_history, "", ""
+                        except (json.JSONDecodeError, KeyError, TypeError):
                             pass
                         continue
                     # 处理 perf 事件：sidebar 已含性能 waterfall + 运行监控
@@ -1392,7 +1434,9 @@ def build_ui() -> gr.Blocks:
                         except (json.JSONDecodeError, KeyError):
                             pass
                         continue
-                    partial_history[-1]["content"] = text
+                    prefix = "".join(drawing_blocks)
+                    display = f"{prefix}\n\n{text}" if prefix else text
+                    partial_history[-1]["content"] = display
                     # 首个真实内容到达时清除"思考中"占位
                     if first_chunk and text and "⏳" not in text:
                         first_chunk = False

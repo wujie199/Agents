@@ -113,6 +113,54 @@ class ToolPortAdapter:
                 )
         except ImportError:
             pass
+
+        try:
+            from infra.tools.builtins import draw_road as draw_road_mod
+
+            self._handlers["draw_road"] = draw_road_mod.draw_road
+            self._handlers["list_road_types"] = draw_road_mod.list_road_types
+            if "draw_road" not in self._tools:
+                self._tools["draw_road"] = ToolDefinition(
+                    name="draw_road",
+                    acl=["user", "cli", "test"],
+                    timeout_seconds=30,
+                    schema={
+                        "road_type": {
+                            "type": "string",
+                            "enum": list(draw_road_mod.ROAD_TYPES),
+                            "description": "straight/curve/intersection/roundabout/highway",
+                        },
+                        "params": {"type": "object"},
+                        "caption": {"type": "string"},
+                    },
+                )
+            if "list_road_types" not in self._tools:
+                self._tools["list_road_types"] = ToolDefinition(
+                    name="list_road_types",
+                    acl=["user", "cli", "test"],
+                    timeout_seconds=5,
+                )
+        except ImportError:
+            pass
+
+        try:
+            from infra.tools.builtins import workspace_info as workspace_info_mod
+
+            self._handlers["workspace_info"] = workspace_info_mod.workspace_info
+            if "workspace_info" not in self._tools:
+                self._tools["workspace_info"] = ToolDefinition(
+                    name="workspace_info",
+                    acl=["user", "cli", "test"],
+                    timeout_seconds=10,
+                    schema={
+                        "detail": {
+                            "type": "string",
+                            "description": "brief（默认）或 full",
+                        }
+                    },
+                )
+        except ImportError:
+            pass
     
     def register_tool(
         self,
