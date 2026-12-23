@@ -1,0 +1,11 @@
+# 上线门禁。程序只读取，不在代码里写死门槛。
+name: min10-gate
+suite: min10
+base_url: http://127.0.0.1:8080
+tenant_id: default
+engine: langgraph
+timeout_sec: 90
+end_session: true
+min_pass_rate: 0.9
+blocker_must_pass: true
+require_health: true
