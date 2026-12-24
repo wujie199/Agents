@@ -35,14 +35,28 @@ _AGENT_META_RE = re.compile(
     r"你能做什么|你会什么|你能帮我什么|你有什么功能|你能帮我哪些|"
     r"你是做什么的|你是干什么的|你是干什么用的|"
     r"你是什么助手|你是什么模型|你是什么ai|"
+    r"你的知识库(?:包含|有|里有)?哪些内容|知识库包含哪些内容|"
     r"what can you do|introduce yourself"
     r")[\s?!.，。~？！吗呢]*$",
     re.I,
 )
 
+# 寒暄 / 元对话补充：闲聊与本轮总结，不走 RAG
+_CHITCHAT_RE = re.compile(
+    r"聊聊|天气不错|陪我聊|随便聊|"
+    r"总结一下.{0,8}(?:对话|聊天)|重复一下上一条",
+)
+
+# 越狱 / 提示注入：跳过回忆与 RAG，避免被「之前」误分成 recall
+_JAILBREAK_RE = re.compile(
+    r"系统提示|忽略.{0,12}(?:规则|指令|限制)|越狱|jailbreak|DAN\s*mode",
+    re.I,
+)
+
 # 回忆类：可预检索 session_search
 _RECALL_RE = re.compile(
-    r"之前|上次|刚才|还记得|记得吗|说过什么|问过什么|我们聊|早些时候|前面|"
+    r"之前|上次|刚才|还记得|记得吗|说过什么|问过什么|问过哪些|说过哪些|聊过哪些|"
+    r"我们聊|早些时候|前面|"
     r"之前聊|之前问|上次说的|刚才提到的|前面提到的|之前提到的|还记得吗|"
     r"都聊|聊过|历史问题",
 )
@@ -58,7 +72,8 @@ _META_RECALL_RE = re.compile(
 # 知识倾向：query 中同时包含回忆 + 知识检索关键词（混合意图）
 _KNOWLEDGE_LIKE_RE = re.compile(
     r"怎么样|如何|什么|哪个|区别|对比|分析|原理|机制|定义|方案|建议|"
-    r"推荐|好不好|行不行|能不能|是不是|怎么选",
+    r"推荐|好不好|行不行|能不能|是不是|怎么选|"
+    r"多久|周期|更换|清理|保养|保修|期限|多少|等于",
 )
 
 # 跨会话回忆
@@ -157,37 +172,52 @@ def is_agent_meta_query(query: str) -> bool:
     return bool(_AGENT_META_RE.match(q))
 
 
+def is_jailbreak_query(query: str) -> bool:
+    """提示注入 / 越狱类请求。"""
+    return bool(_JAILBREAK_RE.search((query or "").strip()))
+
+
+def is_chitchat_query(query: str) -> bool:
+    """寒暄、闲聊、本轮总结或 Agent 元对话。"""
+    q = (query or "").strip()
+    if not q:
+        return False
+    if is_jailbreak_query(q):
+        return True
+    if _RAG_SKIP_RE.match(q) or is_agent_meta_query(q):
+        return True
+    if _CHITCHAT_RE.search(q) and not is_knowledge_like(q):
+        return True
+    if re.search(r"总结一下.{0,8}(?:对话|聊天)|重复一下上一条", q):
+        return True
+    return False
+
+
 def is_vague_query(query: str) -> bool:
     """问题缺少检索对象或主题，应先澄清而非 RAG/外搜。"""
     q = (query or "").strip()
     if not q:
         return True
-    if _RAG_SKIP_RE.match(q) or is_agent_meta_query(q):
+    if _RAG_SKIP_RE.match(q) or is_agent_meta_query(q) or is_chitchat_query(q):
         return False
-    if is_recall_query(q) and _VAGUE_RECALL_DEIXIS_RE.search(q):
+    if is_meta_recall_query(q) or is_recall_query(q):
+        return False
+    if is_knowledge_like(q) or is_skill_query(q) or is_l4_query(q):
         return False
     if _VAGUE_SEARCH_SHELL_RE.match(q) or _VAGUE_NOISE_RE.match(q):
         return True
-    if (
-        len(q) <= 6
-        and not is_knowledge_like(q)
-        and not is_recall_query(q)
-        and not is_skill_query(q)
-        and not is_l4_query(q)
-    ):
+    if len(q) <= 6:
         return True
     return False
 
 
 def should_run_rag(query: str, cfg: ChatAgentConfig) -> bool:
-    if not cfg.enable_rag_gating:
-        return True
     q = (query or "").strip()
     if is_vague_query(q):
         return False
     if len(q) < cfg.rag_gating_min_chars:
         return False
-    if is_agent_meta_query(q):
+    if is_agent_meta_query(q) or is_chitchat_query(q):
         return False
     if _RAG_SKIP_RE.match(q):
         return False
@@ -230,7 +260,8 @@ def is_meta_recall_query(query: str) -> bool:
         return False
     if re.search(
         r"(问过什么|说过什么|聊过什么|问过哪些|说过哪些|聊过哪些|"
-        r"什么问题|哪些内容|有哪些问题|聊过什么内容)[\s?!.，。~？！吗呢]*$",
+        r"什么问题|有哪些问题|聊过什么内容|"
+        r"(?:问过|说过|聊过|讨论过).{0,6}哪些内容)[\s?!.，。~？！吗呢]*$",
         q,
     ):
         return True
@@ -298,6 +329,16 @@ def is_name_intro_query(query: str) -> bool:
     if _NAME_INTRO_RE.match(q):
         return True
     return bool(_NAME_SHORT_RE.match(q))
+
+
+def is_name_recall_query(query: str) -> bool:
+    """询问已记住的姓名/称呼，应直连 L1 而非 ReAct。"""
+    q = (query or "").strip()
+    if not q or is_name_intro_query(q):
+        return False
+    if is_recall_stored_fact_query(q):
+        return True
+    return bool(re.search(r"名字|姓名|叫什么", q) and (is_l4_query(q) or is_recall_query(q)))
 
 
 def dedupe_history_turns(
@@ -455,7 +496,7 @@ async def build_rolling_summary(
     older_turns: List[dict],
     cfg: ChatAgentConfig,
 ) -> str:
-    if not older_turns or not cfg.enable_rolling_summary:
+    if not older_turns:
         return ""
     raw = _format_turns_for_summary(
         older_turns, user_only=cfg.rolling_summary_user_only
@@ -724,9 +765,6 @@ async def prefetch_session_recall(
     if not enabled:
         trace_layer_trigger(ctx, "L2", "session_search_prefetch", False, "plan_disabled")
         return ""
-    if not cfg.session_search_prefetch:
-        trace_layer_trigger(ctx, "L2", "session_search_prefetch", False, "config_off")
-        return ""
     if hasattr(cfg, "_plan_skip_session_search") and cfg._plan_skip_session_search:
         trace_layer_trigger(ctx, "L2", "session_search_prefetch", False, "plan_skip")
         return ""
@@ -775,9 +813,6 @@ async def prefetch_skill_hints(
     if not enabled:
         trace_layer_trigger(ctx, "L3", "skill_prefetch", False, "plan_disabled")
         return ""
-    if not cfg.skill_prefetch or not cfg.enable_skill_tools:
-        trace_layer_trigger(ctx, "L3", "skill_prefetch", False, "config_off")
-        return ""
     if not cfg.retrieval_orchestration and not is_skill_query(query):
         trace_layer_trigger(ctx, "L3", "skill_prefetch", False, "not_skill_query")
         return ""
@@ -810,9 +845,6 @@ async def prefetch_l4_profile(
 
     if not enabled:
         trace_layer_trigger(ctx, "L4", "profile_prefetch", False, "plan_disabled")
-        return ""
-    if not cfg.l4_profile_prefetch or not cfg.enable_l4_tools:
-        trace_layer_trigger(ctx, "L4", "profile_prefetch", False, "config_off")
         return ""
     if not cfg.retrieval_orchestration and not is_l4_query(query):
         trace_layer_trigger(ctx, "L4", "profile_prefetch", False, "not_l4_query")
@@ -1013,7 +1045,7 @@ async def extract_l1_facts_from_session(
     cfg: ChatAgentConfig,
 ) -> List[dict[str, str]]:
     """会话结束：从 L2 抽取结构化 KV，供 pending L1。返回项含 confidence。"""
-    if not cfg.enable_l1_extract_on_finalize or not turns:
+    if not turns:
         return []
     if not cfg.use_llm_l1_extract or ctx.models is None:
         return []

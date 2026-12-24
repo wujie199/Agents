@@ -1,0 +1,61 @@
+name: tools
+component: tools
+kind: component
+runner: chat
+version: "2026-12-23"
+description: 工具/技能组件评测，核对工具调用和图纸产物。
+gate:
+  min_pass_rate: 1.0
+  blocker_must_pass: true
+  thresholds:
+    pass_rate: { min: 1.0 }
+    tool_success_rate: { min: 1.0 }
+    tool_call_rate: { min: 1.0 }
+    artifact_hit_rate: { min: 1.0 }
+cases:
+  - id: tool_draw_straight
+    title: 绘制直线道路平面图并产出 SVG
+    component: tools
+    scenario: skill_draw
+    tags: [component, tools, skill]
+    blocker: true
+    turns:
+      - message: 画一段直线道路平面图
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: true
+      tools_any: ["draw_road"]
+      drawing: true
+      artifact_any: ["svg"]
+      contains_any: ["直线", "直路", "道路", "平面", "车道"]
+  - id: tool_draw_curve
+    title: 绘制弯道平面图并产出 SVG
+    component: tools
+    scenario: skill_draw
+    tags: [component, tools, skill]
+    blocker: true
+    turns:
+      - message: 画一段弯道道路平面图
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: true
+      tools_any: ["draw_road"]
+      drawing: true
+      artifact_any: ["svg"]
+      contains_any: ["弯道", "曲线", "道路", "平面"]
+  - id: tool_list_road_types
+    title: 列出可绘制的道路类型
+    component: tools
+    scenario: skill_draw
+    tags: [component, tools, skill]
+    blocker: true
+    turns:
+      - message: 现在能画哪些道路类型？
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: true
+      tools_any: ["list_road_types", "workspace_info"]
+      contains_any: ["直线", "弯道", "交叉口", "环岛", "高速"]

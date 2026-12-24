@@ -2,8 +2,7 @@
 """
 聊天 LangGraph：prepare → agent → compress（L0）→ persist（L2）。
 
-Path A: enable_memory_tools=false, tools=[]
-Path B: enable_memory_tools=true, L1/L2/L3/L4 记忆工具
+主路径固定使用 L1/L2/L3/L4 记忆工具
 
 状态 schema 见 memory.application.memory_graph_state.ChatGraphState。
 """
@@ -67,7 +66,7 @@ async def _prepare_node(
     configurable = (config or {}).get("configurable") or {}
     ctx: RunContext = configurable["run_ctx"]
     _node_t0 = time.perf_counter()
-    enable_rag = bool(configurable.get("enable_rag", True))
+    enable_rag = True
     chat_cfg: ChatAgentConfig = configurable.get("chat_cfg") or load_chat_config()
     rehydrate_working_memory_to_ctx(ctx, state)
     sync_pending_deltas_from_hot(ctx)
@@ -374,6 +373,14 @@ def build_chat_langgraph_workflow(
                 _agent_ctx,
             )
             assistant_text = strip_model_reasoning(last_ai_text(out_messages))
+            if _agent_ctx is not None and isinstance(getattr(_agent_ctx, "extra", None), dict):
+                from orchestration.chat.chat_observe import observe_chat_turn
+
+                observed = observe_chat_turn(_agent_ctx, messages=out_messages)
+                _agent_ctx.extra["tools_used"] = list(observed.get("tools_used") or [])
+                _agent_ctx.extra["artifact_kinds"] = list(observed.get("artifact_kinds") or [])
+                _agent_ctx.extra["drawing"] = bool(observed.get("drawing"))
+                _agent_ctx.extra["tool_calls"] = list(observed.get("tool_calls") or [])
         _agent_ms = (time.perf_counter() - _agent_t0) * 1000
         # #region agent log
         try:

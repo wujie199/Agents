@@ -2,7 +2,7 @@
 """RAGAS evaluation CLI — offline RAG pipeline quality assessment.
 
 用法:
-  python knowledge/run_rag_eval.py --profile dev --dataset var/data/rag_eval/golden/test_docs_merged.jsonl --mode full --run-id test-run
+  python knowledge/run_rag_eval.py --profile dev --dataset agent_eval/datasets/golden/rag/test_docs_merged.jsonl --mode full --run-id test-run
   python knowledge/run_rag_eval.py --profile dev --mode retrieval_only --sample-limit 3
 """
 
@@ -18,6 +18,10 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from knowledge.torch_preload import preload_torch_for_windows
+
+preload_torch_for_windows()
+
 from knowledge.rag.evaluation.metrics import check_ragas_import
 from knowledge.rag.evaluation.run import run_rag_eval
 
@@ -32,7 +36,7 @@ def _parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--dataset",
-        default="var/data/rag_eval/golden/test_docs_merged.jsonl",
+        default="agent_eval/datasets/golden/rag/test_docs_merged.jsonl",
         help="Golden dataset JSONL path (default: merged test_docs txt)",
     )
     parser.add_argument(
@@ -44,7 +48,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--run-id",
         default="eval-run",
-        help="Run identifier; reports written to data/rag_eval/results/{run_id}/",
+        help="Run identifier; reports written to agent_eval/results/rag/{run_id}/",
     )
     parser.add_argument(
         "--sample-limit",

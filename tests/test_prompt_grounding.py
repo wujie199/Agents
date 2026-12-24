@@ -9,6 +9,7 @@ from agents.context_builder import _format_turns_for_summary
 from agents.prompts.prompt_builder import (
     EVIDENCE_EVAL_GROUNDING_RULES,
     EVIDENCE_GROUNDING_RULES,
+    MULTI_SOURCE_GROUNDING_RULES,
     RAG_MISS_GROUNDING_RULES,
     format_evidence_bundle,
     format_rag_miss_notice,
@@ -20,6 +21,11 @@ def test_format_rag_miss_notice():
     text = format_rag_miss_notice(strict=True)
     assert RAG_MISS_GROUNDING_RULES in text
     assert "未找到" in text
+
+
+def test_multi_source_rules_require_kb_miss_honesty():
+    assert "未找到" in MULTI_SOURCE_GROUNDING_RULES
+    assert "不要用模型记忆补全" in MULTI_SOURCE_GROUNDING_RULES
 
 
 def test_format_evidence_strict_grounding():

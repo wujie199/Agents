@@ -51,6 +51,14 @@ def test_summarize_for_langfuse_evidence_bundle():
     assert "牡丹" in out["top"][0]["preview"]
 
 
+def test_summarize_for_langfuse_ignores_magicmock():
+    from unittest.mock import MagicMock
+
+    out = summarize_for_langfuse(MagicMock())
+    assert isinstance(out, str)
+    assert "MagicMock" in out
+
+
 def test_begin_and_end_langfuse_turn():
     mock_client = MagicMock()
     mock_obs = MagicMock()

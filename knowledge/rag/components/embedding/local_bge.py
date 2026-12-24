@@ -24,6 +24,9 @@ class LocalBgeEmbedding:
         normalize_embeddings: bool = True,
     ):
         try:
+            from knowledge.torch_preload import preload_torch_for_windows
+
+            preload_torch_for_windows()
             from sentence_transformers import SentenceTransformer
         except Exception as exc:
             raise ImportError(

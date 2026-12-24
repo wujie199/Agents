@@ -33,20 +33,10 @@ def _default_hermes_mode(ctx: RunContext) -> str:
 def build_memory_tools(
     ctx: RunContext, chat_cfg: ChatAgentConfig
 ) -> List[StructuredTool]:
-    enable_road = bool(getattr(chat_cfg, "enable_road_tools", False))
-    if (
-        not chat_cfg.enable_memory_tools
-        and not getattr(chat_cfg, "enable_web_search", False)
-        and not enable_road
-    ):
-        return []
-
     tools: List[StructuredTool] = []
 
-    # 主路径 A：外搜在 prepare 预取；仅关闭 prefetch 时才把 web_search 交给行动层
-    bind_web_tool = bool(getattr(chat_cfg, "enable_web_search", False)) and not bool(
-        getattr(chat_cfg, "prefetch_web_search", True)
-    )
+    # 主路径 A：外搜固定在 prepare 预取，不把 web_search 交给行动层
+    bind_web_tool = False
     if bind_web_tool:
 
         async def web_search(query: str, max_results: int = 5) -> str:
@@ -71,7 +61,7 @@ def build_memory_tools(
             )
         )
 
-    if enable_road:
+    if True:
 
         async def draw_road(
             road_type: str,
@@ -154,8 +144,6 @@ def build_memory_tools(
             ]
         )
 
-    if not chat_cfg.enable_memory_tools:
-        return tools
 
     async def session_search(
         query: str,
@@ -314,7 +302,7 @@ def build_memory_tools(
         ]
     )
 
-    if chat_cfg.enable_skill_tools:
+    if True:
 
         async def skill_search(query: str, limit: int = 3) -> str:
             """搜索可复用技能（L3），返回 skill_id 与摘要。"""
@@ -376,7 +364,7 @@ def build_memory_tools(
             ]
         )
 
-    if chat_cfg.enable_l4_tools:
+    if True:
 
         async def resolve_entity(mention: str) -> str:
             """解析实体别名（L4），如人名→canonical_id。"""

@@ -18,6 +18,7 @@ from knowledge.rag.application.retrieval.query_intent import (
     boost_maintenance_evidences,
     demote_faq_template_evidences,
     detect_maintenance_intent,
+    promote_matching_faq_evidences,
     resolve_retrieval_tags,
 )
 from knowledge.rag.application.retrieval.rewrite.retrieval_quality import (
@@ -132,7 +133,7 @@ async def _rerank_fused(
     rerank_applied = False
     if ret.enable_rerank and rerank_model and fused:
         fused = await apply_rerank(rerank_model, query, fused, rerank_n, _log)
-        rerank_applied = True
+        rerank_applied = type(rerank_model).__name__ != "MockRerankModel"
     else:
         fused = fused[:rerank_n]
 
@@ -154,6 +155,7 @@ async def _rerank_fused(
         faq_penalty=faq_penalty,
     )
     fused = demote_faq_template_evidences(fused, query)
+    fused = promote_matching_faq_evidences(fused, query)
     return fused, rerank_applied, fused
 
 

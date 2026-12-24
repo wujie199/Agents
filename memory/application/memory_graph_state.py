@@ -52,7 +52,8 @@ class ChatGraphState(ChatGraphStateRequired, total=False):
 
 
 def resolve_memory_path(chat_cfg: ChatAgentConfig) -> MemoryPath:
-    return "path_b" if chat_cfg.enable_memory_tools else "path_a"
+    del chat_cfg
+    return "path_b"
 
 
 def delta_to_dict(

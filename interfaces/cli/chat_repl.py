@@ -4,7 +4,6 @@
 用法:
   cd /path/to/Agents
   python interfaces/cli/chat_repl.py --tenant tenant1 --user user1 --session chat1
-  python interfaces/cli/chat_repl.py --no-rag
   python interfaces/cli/chat_repl.py --engine direct   # 不用 LangGraph
 """
 from __future__ import annotations
@@ -71,7 +70,7 @@ from memory.application.memory_runtime_debug import (
 
 HELP = """
 命令:
-  直接输入文字              一轮对话（L1 + 可选 RAG + L2）
+  直接输入文字              一轮对话（L1 + RAG + L2）
   /snapshot                 查看 L1 热记忆快照
   /turns                    列出本会话 L2 消息
   /confirm                  确认 pending L1 记忆（HITL）
@@ -93,11 +92,9 @@ HELP = """
   /quit, /q, exit           结束会话（L4→L1 finalize）
 
 启动参数:
-  --no-rag      关闭知识库检索
   --engine      langgraph（默认）| direct
   --debug       详细调试：L1-L4/RAG/Context 全链路 NDJSON 日志
   --debug-quiet  同 --debug，但不打印控制台 debug 摘要（仅写日志文件）
-  --no-tools    关闭 Path B 记忆工具（L1/L2/L3/L4 全套）
   --profile     dev（默认）| production
   --stream      流式打印 assistant 回复
 """
@@ -321,9 +318,6 @@ async def _handle_line(
         return True
 
     if line.startswith("/rag-cache-test"):
-        if not enable_rag:
-            print("\n[RAG disabled] 请去掉 --no-rag 启动\n")
-            return True
         import time
 
         from orchestration.chat.chat_nodes import retrieve_rag_bundle
@@ -668,8 +662,8 @@ async def chat_repl(
     set_memory_runtime_debug(trace_on)
     set_memory_runtime_verbose(debug and not debug_quiet)
     chat_cfg = load_chat_config(config_dir, profile=profile)
-    if not enable_memory_tools:
-        chat_cfg = replace(chat_cfg, enable_memory_tools=False)
+    enable_rag = True
+    enable_memory_tools = True
     request = RequestContext(
         tenant_id=tenant,
         user_id=user,
@@ -777,7 +771,7 @@ async def chat_repl(
 
         print(
             f"Agents REPL  tenant={tenant} user={user} session={session} "
-            f"rag={'on' if enable_rag else 'off'} engine={engine} profile={profile} "
+            f"engine={engine} profile={profile} "
             f"(输入 /help 查看命令)"
         )
         if trace_on:
@@ -855,11 +849,6 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--data-dir", type=Path, default=REPO_ROOT / "var/data")
     parser.add_argument("--config-dir", default="config")
     parser.add_argument(
-        "--no-rag",
-        action="store_true",
-        help="关闭 RAG 检索，仅使用记忆",
-    )
-    parser.add_argument(
         "--engine",
         choices=("langgraph", "direct"),
         default="langgraph",
@@ -879,11 +868,6 @@ def _parse_args() -> argparse.Namespace:
         "--no-debug",
         action="store_true",
         help="关闭 dev 默认自动 memory trace（仍可用 /debug-memory 手动快照）",
-    )
-    parser.add_argument(
-        "--no-tools",
-        action="store_true",
-        help="关闭 Path B 记忆工具（session_search / remember_user_fact）",
     )
     parser.add_argument(
         "--profile",
@@ -908,13 +892,13 @@ def main() -> int:
             args.session,
             data_dir=args.data_dir,
             config_dir=args.config_dir,
-            enable_rag=not args.no_rag,
+            enable_rag=True,
             engine=args.engine,
             profile=args.profile,
             debug=args.debug,
             debug_quiet=args.debug_quiet,
             no_debug=args.no_debug,
-            enable_memory_tools=not args.no_tools,
+            enable_memory_tools=True,
             stream_output=args.stream,
         )
     )

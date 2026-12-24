@@ -43,31 +43,14 @@ def resolve_rag_tenant_id(
     data_dir: str | None = None,
 ) -> str:
     """
-    RAG 索引 tenant：env 优先；production/dev 默认对齐 memory tenant。
-    dev 若该 tenant 已有离线索引记录，始终用 request.tenant_id（与 Web 上传一致）。
-    否则在存在旧 default 索引且 RAG_LEGACY_DEFAULT!=false 时回退 default。
+    RAG 索引 tenant：env 优先；否则始终对齐 request.tenant_id。
+    未知或未建库租户不再回退 default，避免跨租户读到共享 FAQ。
     """
+    del profile, data_dir
     env_tenant = (os.environ.get("RAG_TENANT_ID") or "").strip()
     if env_tenant:
         return env_tenant
-    preferred = request.tenant_id
-    if profile == "production":
-        return preferred
-    if preferred == "default":
-        return preferred
-    if data_dir and manifest_has_tenant(data_dir, preferred):
-        return preferred
-    legacy_ok = os.environ.get("RAG_LEGACY_DEFAULT", "true").lower() not in (
-        "0",
-        "false",
-        "no",
-    )
-    if legacy_ok and data_dir:
-        chroma_dir, _ = _resolve_dev_rag_paths(data_dir)
-        chroma_path = Path(chroma_dir)
-        if chroma_path.is_dir() and any(chroma_path.iterdir()):
-            return "default"
-    return preferred
+    return request.tenant_id
 
 
 def build_chat_run_context(

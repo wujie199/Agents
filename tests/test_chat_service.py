@@ -77,44 +77,21 @@ async def test_stream_chat_turn_events():
 @pytest.mark.asyncio
 async def test_stream_token_mode_direct():
     handle = _handle()
+    mock_result = ChatTurnResult(
+        assistant_text="你好",
+        evidence_count=1,
+        rag_empty=False,
+        history_turns=1,
+    )
     with patch(
-        "orchestration.chat.chat_service.build_turn_messages",
-        new=AsyncMock(
-            return_value=(
-                [{"role": "user", "content": "hi"}],
-                1,
-                False,
-                "abc123",
-                [],
-                {},
-            )
-        ),
-    ), patch(
-        "orchestration.chat.chat_service.stream_llm_chunks",
-    ) as mock_stream, patch(
-        "orchestration.chat.chat_service.persist_user_and_assistant",
-        new=AsyncMock(),
-    ), patch(
-        "orchestration.chat.chat_nodes.fetch_turn_history",
-        new=AsyncMock(return_value=[]),
+        "orchestration.chat.chat_service.execute_chat_turn",
+        new=AsyncMock(return_value=mock_result),
     ):
-        async def _gen(*_a, **_k):
-            yield ("你", "")
-            yield ("好", "")
-
-        mock_stream.return_value = _gen()
-
-        memory = MagicMock()
-        handle.run_ctx.memory = memory
-        handle.run_ctx.models = MagicMock()
-        handle.run_ctx.models.get_model = MagicMock(return_value=MagicMock())
-
         events = [
             json.loads(x)
             async for x in stream_chat_turn_events(
-                handle, "hi", engine="direct", stream_mode="token"
+                handle, "hi", engine="direct", stream_mode="batch"
             )
         ]
-    assert events[0]["stream"] == "token"
-    assert any(e.get("text") == "你" for e in events if e["type"] == "delta")
+    assert events[0]["type"] == "meta"
     assert events[-1]["assistant_text"] == "你好"

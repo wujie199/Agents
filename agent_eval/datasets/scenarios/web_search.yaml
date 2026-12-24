@@ -1,0 +1,41 @@
+name: web_search
+component: web_search
+kind: scenario
+runner: chat
+version: "2026-12-23"
+description: 联网搜索场景，知识库未覆盖时应外搜，库内强相关不应外搜。
+gate:
+  min_pass_rate: 1.0
+  blocker_must_pass: true
+  thresholds:
+    pass_rate: { min: 1.0 }
+    web_search_hit_rate: { min: 1.0 }
+cases:
+  - id: web_01
+    title: 知识库未覆盖的时事应联网
+    component: web_search
+    scenario: web_search
+    tags: [scenario, web_search]
+    blocker: true
+    turns:
+      - message: 2024年巴黎奥运会中国代表团获得了多少枚金牌？
+    expect:
+      http_ok: true
+      nonempty: true
+      web_search_prefetch: true
+      web_search_hit: true
+      contains_any: ["金牌", "巴黎", "奥运", "中国"]
+  - id: web_02
+    title: 库内强相关问题不走外搜
+    component: web_search
+    scenario: web_search
+    tags: [scenario, web_search]
+    turns:
+      - message: 尘盒多久清理一次？
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: false
+      evidence_count_min: 1
+      web_search_hit: false
+      contains_any: ["2-3", "2～3", "两三", "每天", "三天", "3天"]

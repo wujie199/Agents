@@ -150,14 +150,16 @@ def assess_rag_grade(
         reasons.append(f"score<{strong_min}")
     if not topical_ok:
         reasons.append("topic_mismatch")
+    # 内容词全部未命中：视为知识库未覆盖，避免把无关片段当成可答依据
+    grade: RagGrade = "miss" if terms and not matched else "weak"
     return RagGradeResult(
-        grade="weak",
+        grade=grade,
         top_score=top_score,
         evidence_count=len(evidences),
         query_terms=tuple(terms),
         matched_terms=matched,
         missing_terms=missing,
-        reason="+".join(reasons) or "weak",
+        reason="+".join(reasons) or grade,
     )
 
 
@@ -166,13 +168,9 @@ def should_run_web_for_grade(
     cfg: ChatAgentConfig,
 ) -> tuple[bool, str]:
     """按 web_search_policy 决定是否外搜。返回 (run, reason)。"""
-    if not getattr(cfg, "enable_web_search", False):
-        return False, "web_disabled"
-    if not getattr(cfg, "prefetch_web_search", True):
-        return False, "prefetch_disabled"
     policy = str(getattr(cfg, "web_search_policy", "on_weak") or "on_weak").lower()
     if policy == "never":
-        return False, "policy_never"
+        policy = "on_weak"
     if policy == "always":
         return True, "policy_always"
     if policy == "on_miss":

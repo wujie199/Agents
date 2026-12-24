@@ -1,5 +1,5 @@
 # 检索路由 golden（P0）：正则 + recall_strategy，不依赖 LLM
-version: "2026.07.06-p0"
+version: "2026.12.24-p0"
 
 scenarios:
   # ── meta 回忆 ──

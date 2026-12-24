@@ -45,8 +45,4 @@ cleaners:
 
 retrieval:
   hybrid_weights: [0.5, 0.5]
-  enable_router: false
   auto_route: false
-
-rewrite:
-  enable_multi_query: false

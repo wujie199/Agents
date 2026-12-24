@@ -23,6 +23,9 @@ class LocalBgeReranker:
         max_length: int = 512,
     ):
         try:
+            from knowledge.torch_preload import preload_torch_for_windows
+
+            preload_torch_for_windows()
             from sentence_transformers import CrossEncoder
         except Exception as exc:
             raise ImportError(

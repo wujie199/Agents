@@ -8,6 +8,7 @@ from typing import List, Sequence
 from knowledge.rag.application.retrieval.query_intent import (
     detect_maintenance_intent,
     evidence_routing_score,
+    is_direct_faq_question,
     is_maintenance_source,
 )
 from knowledge.rag.config.rewrite import TwoStageConfig
@@ -34,6 +35,7 @@ def retrieval_satisfactory(
         profile == "maintenance"
         and cfg.require_maintenance_source
         and detect_maintenance_intent(query)
+        and not is_direct_faq_question(query)
     ):
         meta = getattr(top, "metadata", None) or {}
         if not is_maintenance_source(meta):

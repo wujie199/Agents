@@ -28,7 +28,7 @@ def test_kv_match_score():
 
 
 def test_load_golden_sample():
-    path = Path("var/data/memory_eval/golden/sample.jsonl")
+    path = Path("agent_eval/datasets/golden/memory/sample.jsonl")
     samples = load_memory_eval_dataset(path)
     assert len(samples) >= 2
     kinds = {s.kind for s in samples}
@@ -39,7 +39,7 @@ def test_load_golden_sample():
 @pytest.mark.asyncio
 async def test_eval_session_search_row():
     sample = load_memory_eval_dataset(
-        "var/data/memory_eval/golden/sample.jsonl"
+        "agent_eval/datasets/golden/memory/sample.jsonl"
     )[0]
     memory = MagicMock()
     memory.ensure_session = AsyncMock()
@@ -59,7 +59,7 @@ async def test_eval_l1_extract_row_mock():
     from orchestration.chat.chat_config import ChatAgentConfig
     from memory.evaluation.pipeline import run_memory_eval
 
-    sample_path = "var/data/memory_eval/golden/sample.jsonl"
+    sample_path = "agent_eval/datasets/golden/memory/sample.jsonl"
     ctx = RunContext(
         request=RequestContext(
             tenant_id="t1",

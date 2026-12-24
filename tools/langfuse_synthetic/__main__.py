@@ -77,12 +77,6 @@ def _parse_args() -> argparse.Namespace:
     )
     p.add_argument("--engine", default="langgraph", choices=["langgraph", "direct"])
     p.add_argument(
-        "--enable-rag",
-        default="default",
-        choices=["default", "true", "false"],
-        help="是否启用 RAG；default=跟随服务端配置",
-    )
-    p.add_argument(
         "--generate",
         default="llm",
         choices=["llm", "seed", "none"],
@@ -179,14 +173,6 @@ async def _async_main(args: argparse.Namespace) -> int:
             print(f"  ... 共 {len(queries)} 条")
         return 0
 
-    enable_rag: bool | None
-    if args.enable_rag == "true":
-        enable_rag = True
-    elif args.enable_rag == "false":
-        enable_rag = False
-    else:
-        enable_rag = None
-
     results_path = args.results_file or (
         _REPO_ROOT / "var" / "langfuse_synthetic" / f"results-{run_id}.jsonl"
     )
@@ -204,7 +190,6 @@ async def _async_main(args: argparse.Namespace) -> int:
         tenant_id=args.tenant_id,
         user_id_prefix=args.user_prefix,
         engine=args.engine,
-        enable_rag=enable_rag,
         end_session=args.end_session,
     )
 

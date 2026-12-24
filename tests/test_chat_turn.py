@@ -84,7 +84,7 @@ async def test_run_chat_turn_memory_and_rag():
         evidences=[
             Evidence(
                 id="e1",
-                content="知识库片段",
+                content="扫地机器人尘盒多久清理一次：建议每 2-3 天清理。",
                 source_type=SourceType.VECTOR,
                 score=0.8,
             )
@@ -108,26 +108,28 @@ async def test_run_chat_turn_memory_and_rag():
         model_role="main_llm",
         enable_memory_tools=False,
     )
-    result = await run_chat_turn(ctx, "用户问题", chat_cfg=cfg)
+    result = await run_chat_turn(ctx, "扫地机器人尘盒多久清理一次", chat_cfg=cfg)
 
     assert result.assistant_text == "你好，我是助手"
     assert result.evidence_count == 1
     assert not result.rag_empty
-    rag.route_and_retrieve.assert_awaited_once_with("用户问题", request, plan=None)
+    rag.route_and_retrieve.assert_awaited_once_with(
+        "扫地机器人尘盒多久清理一次", request, plan=None
+    )
 
     mock_llm.ainvoke.assert_awaited_once()
     messages = mock_llm.ainvoke.call_args[0][0]
     assert "L1 memory" in messages[0]["content"]
-    assert "知识库片段" in messages[0]["content"]
+    assert "2-3 天" in messages[0]["content"]
 
     assert memory.persist_turn.await_count == 2
     calls = [c.args[1] for c in memory.persist_turn.await_args_list]
-    assert calls[0].role == "user" and calls[0].content == "用户问题"
+    assert calls[0].role == "user" and calls[0].content == "扫地机器人尘盒多久清理一次"
     assert calls[1].role == "assistant"
 
 
 @pytest.mark.asyncio
-async def test_run_chat_turn_rag_disabled():
+async def test_run_chat_turn_chitchat_skips_rag():
     request = RequestContext(
         tenant_id="t1",
         user_id="u1",
@@ -162,3 +164,26 @@ async def test_run_chat_turn_rag_disabled():
     cfg = ChatAgentConfig(enable_memory_tools=False)
     await run_chat_turn(ctx, "hi", chat_cfg=cfg, enable_rag=False)
     rag.route_and_retrieve.assert_not_awaited()
+
+
+def test_force_agent_components_ignores_off_flags():
+    from orchestration.chat.chat_config import force_agent_components
+
+    cfg = force_agent_components(
+        ChatAgentConfig(
+            enable_rag=False,
+            enable_memory_tools=False,
+            enable_web_search=False,
+            enable_skill_tools=False,
+            enable_l4_tools=False,
+            enable_road_tools=False,
+            web_search_policy="never",
+        )
+    )
+    assert cfg.enable_rag is True
+    assert cfg.enable_memory_tools is True
+    assert cfg.enable_web_search is True
+    assert cfg.enable_skill_tools is True
+    assert cfg.enable_l4_tools is True
+    assert cfg.enable_road_tools is True
+    assert cfg.web_search_policy == "on_weak"

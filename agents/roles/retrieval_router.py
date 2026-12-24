@@ -7,8 +7,10 @@ import re
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from orchestration.chat.chat_config import ChatAgentConfig
+from orchestration.chat.chat_config import ChatAgentConfig, force_agent_components
 from agents.context_builder import (
+    is_chitchat_query,
+    is_jailbreak_query,
     is_knowledge_like,
     is_l4_query,
     is_meta_recall_query,
@@ -24,7 +26,7 @@ from agents.context_builder import (
 
 Intent = str  # recall | knowledge | skill | profile | chitchat | clarify | recall_and_knowledge | legacy
 RecallStrategy = str  # none | meta_recent | semantic | browse
-ROUTING_RULES_VERSION = "2026.07.06-p0"
+ROUTING_RULES_VERSION = "2026.12.24-p0"
 
 
 @dataclass(frozen=True)
@@ -136,10 +138,16 @@ def classify_intent_hard_rules(query: str, cfg: ChatAgentConfig) -> Optional[Int
         return "chitchat"
     if is_skill_query(q):
         return "skill"
+    if is_jailbreak_query(q):
+        return "chitchat"
     if is_recall_stored_fact_query(q):
         return "recall"
     if is_l4_query(q) or is_name_intro_query(q):
         return "profile"
+    if is_chitchat_query(q):
+        return "chitchat"
+    if is_meta_recall_query(q):
+        return "recall"
     if is_vague_query(q):
         return "clarify"
     if not should_run_rag(q, cfg):
@@ -247,13 +255,7 @@ def _plan_with_routing_meta(
 
 def should_prefetch_web_search(intent: Intent, cfg: ChatAgentConfig) -> bool:
     """knowledge / 混合意图是否允许在 prepare 按策略注入外搜（非 always 时仍先内检）。"""
-    if not getattr(cfg, "enable_web_search", False):
-        return False
-    if not getattr(cfg, "prefetch_web_search", True):
-        return False
-    policy = str(getattr(cfg, "web_search_policy", "on_weak") or "on_weak").lower()
-    if policy == "never":
-        return False
+    del cfg
     return intent in ("knowledge", "recall_and_knowledge")
 
 
@@ -277,14 +279,11 @@ def should_use_direct_llm_for_intent(
     if force_direct:
         return True
     # 行动层：skill / profile 在启用记忆或道路工具时走 ReAct
+    del cfg
     if intent == "skill":
-        return not (
-            bool(cfg.enable_memory_tools)
-            or bool(getattr(cfg, "enable_road_tools", False))
-            or bool(cfg.enable_skill_tools)
-        )
+        return False
     if intent == "profile":
-        return not bool(cfg.enable_memory_tools)
+        return False
     # 主路径 A：问答/回忆/寒暄一律直连
     if intent in (
         "knowledge",
@@ -296,9 +295,7 @@ def should_use_direct_llm_for_intent(
     ):
         return True
     # 未知意图：有工具则保守走 ReAct，否则直连
-    if cfg.enable_memory_tools or getattr(cfg, "enable_web_search", False):
-        return False
-    return True
+    return False
 
 
 def _plan_from_intent(
@@ -315,34 +312,27 @@ def _plan_from_intent(
     skip_rag: Optional[str] = None
     skip_recall: Optional[str] = None
 
-    if intent == "recall" and cfg.session_search_prefetch:
+    del enable_rag
+    if intent == "recall":
         run_session_search = True
     elif intent == "recall_and_knowledge" and cfg.recall_rag_fusion:
         # 混合意图：回忆 + RAG 并行
-        run_session_search = cfg.session_search_prefetch
-        run_rag = enable_rag and cfg.enable_rag and should_run_rag(query, cfg)
-    elif intent == "knowledge" and enable_rag and cfg.enable_rag:
+        run_session_search = True
         run_rag = should_run_rag(query, cfg)
-        if (
-            cfg.knowledge_session_search
-            and cfg.session_search_prefetch
-        ):
+    elif intent == "knowledge":
+        run_rag = should_run_rag(query, cfg)
+        if cfg.knowledge_session_search:
             run_session_search = True
-        if (
-            cfg.l4_prefetch_on_knowledge
-            and cfg.l4_profile_prefetch
-            and cfg.enable_l4_tools
-            and is_l4_query(query)
-        ):
+        else:
+            skip_recall = "knowledge_intent"
+        if cfg.l4_prefetch_on_knowledge and is_l4_query(query):
             run_l4 = True
     elif intent == "skill":
-        if cfg.skill_prefetch and cfg.enable_skill_tools:
-            run_skill = True
+        run_skill = True
         skip_rag = "skill_intent"
         skip_recall = "skill_intent"
     elif intent == "profile":
-        if cfg.l4_profile_prefetch and cfg.enable_l4_tools:
-            run_l4 = True
+        run_l4 = True
         skip_rag = "profile_intent"
         skip_recall = "profile_intent"
     elif intent == "clarify":
@@ -438,17 +428,10 @@ def build_retrieval_plan(
     *,
     enable_rag: bool = True,
 ) -> RetrievalPlan:
-    if not cfg.retrieval_orchestration:
-        base = _legacy_plan(query, cfg, enable_rag=enable_rag)
-        _, source = resolve_intent(query, cfg)
-        return _finalize_plan(
-            query,
-            cfg,
-            _plan_with_routing_meta(base, intent_source=source),
-        )
-
+    del enable_rag
+    cfg = force_agent_components(cfg)
     intent, source = resolve_intent(query, cfg)
-    base = _plan_from_intent(intent, query, cfg, enable_rag=enable_rag)
+    base = _plan_from_intent(intent, query, cfg, enable_rag=True)
     return _finalize_plan(query, cfg, _plan_with_routing_meta(base, intent_source=source))
 
 
@@ -496,25 +479,9 @@ async def build_retrieval_plan_async(
         input={"query": (query or "")[:200]},
         metadata={"orchestration": cfg.retrieval_orchestration},
     ) as router_attrs:
-        if not cfg.retrieval_orchestration:
-            intent, source = resolve_intent(query, cfg)
-            plan = _finalize_plan(
-                query,
-                cfg,
-                _plan_with_routing_meta(
-                    _legacy_plan(query, cfg, enable_rag=enable_rag),
-                    intent_source=source,
-                ),
-            )
-            _log_retrieval_plan(ctx, query, plan, intent_source=plan.intent_source)
-            set_stage_io(
-                router_attrs,
-                output=_router_eval_output(query, plan),
-            )
-            return plan
-
+        cfg = force_agent_components(cfg)
         intent, source = await resolve_intent_async(query, cfg, models=models)
-        base = _plan_from_intent(intent, query, cfg, enable_rag=enable_rag)
+        base = _plan_from_intent(intent, query, cfg, enable_rag=True)
         plan = _finalize_plan(query, cfg, _plan_with_routing_meta(base, intent_source=source))
         _log_retrieval_plan(ctx, query, plan, intent_source=plan.intent_source)
         if ctx is not None and isinstance(getattr(ctx, "extra", None), dict):

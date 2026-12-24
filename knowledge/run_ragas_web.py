@@ -35,8 +35,8 @@ import gradio as gr
 logger = logging.getLogger("ragas_web")
 
 DEFAULT_PORT = 7862
-DEFAULT_DATASET = "var/data/rag_eval/golden/test_docs_merged.jsonl"
-DEFAULT_RESULTS_DIR = "var/data/rag_eval/results"
+DEFAULT_DATASET = "agent_eval/datasets/golden/rag/test_docs_merged.jsonl"
+DEFAULT_RESULTS_DIR = "agent_eval/results/rag"
 
 _run_lock = threading.Lock()
 
@@ -335,7 +335,7 @@ def build_ui() -> gr.Blocks:
         gr.Markdown(
             "# RAG / RAGAS 评测\n"
             "独立于 Agent 对话界面。默认跑 pipeline + 可选 RAGAS 指标，"
-            "结果写入 `var/data/rag_eval/results/<run_id>/`。"
+            "结果写入 `agent_eval/results/rag/<run_id>/`。"
         )
 
         with gr.Tab("运行评测"):

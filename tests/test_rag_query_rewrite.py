@@ -9,8 +9,10 @@ from knowledge.rag.application.retrieval.query_intent import (
     boost_maintenance_evidences,
     demote_faq_template_evidences,
     detect_maintenance_intent,
+    is_direct_faq_question,
     is_faq_source,
     is_maintenance_source,
+    promote_matching_faq_evidences,
     resolve_retrieval_tags,
     strip_query_templates,
 )
@@ -173,6 +175,39 @@ def test_retrieval_satisfactory_maintenance_source():
     q = "清洁保养扫地机器人机身时应注意什么？"
     assert retrieval_satisfactory(q, "maintenance", [maint], cfg)
     assert not retrieval_satisfactory(q, "maintenance", [faq], cfg)
+    faq_direct = Evidence(
+        id="f24",
+        content="24. 尘盒多久清理一次? 普通家庭2-3天清理一次",
+        source_type=SourceType.VECTOR,
+        score=0.88,
+        metadata={"source_path": "/data/test_docs/100问.txt", "rerank_score": 0.88},
+    )
+    assert retrieval_satisfactory("尘盒多久清理一次？", "maintenance", [faq_direct], cfg)
+
+
+def test_direct_faq_question_keeps_matching_answer_first():
+    maint = Evidence(
+        id="m1",
+        content="19. 每次清扫完成及时清理尘盒",
+        source_type=SourceType.VECTOR,
+        score=1.0,
+        metadata={"source_path": "/data/test_docs/维护保养.txt"},
+    )
+    faq = Evidence(
+        id="f24",
+        content="24. 尘盒多久清理一次? 普通家庭2-3天清理一次",
+        source_type=SourceType.VECTOR,
+        score=0.88,
+        metadata={"source_path": "/data/test_docs/扫地机器人100问2.txt"},
+    )
+    q = "尘盒多久清理一次？"
+    assert is_direct_faq_question(q)
+    boosted = boost_maintenance_evidences([maint, faq], q, boost=0.15)
+    assert [e.id for e in boosted] == ["m1", "f24"]
+    routed = apply_post_rerank_maintenance_routing([maint, faq], q)
+    demoted = demote_faq_template_evidences(routed, q)
+    out = promote_matching_faq_evidences(demoted, q)
+    assert out[0].id == "f24"
 
 
 def test_demote_faq_template_evidences():

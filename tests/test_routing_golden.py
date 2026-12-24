@@ -18,7 +18,14 @@ from agents.roles.retrieval_router import (
     resolve_intent,
 )
 
-FIXTURE = Path(__file__).parent / "fixtures" / "routing_golden.yml"
+FIXTURE = (
+    Path(__file__).resolve().parents[1]
+    / "agent_eval"
+    / "datasets"
+    / "golden"
+    / "routing"
+    / "routing_golden.yml"
+)
 
 
 def _load_scenarios():

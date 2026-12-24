@@ -114,8 +114,7 @@ export CHAT_RATE_LIMIT_REDIS_URL=redis://localhost:6379/0
 | `USE_MEMORY_GRAPH` | production：`false` 用 Neo4j（默认 false）；`true` 用内存图 |
 | `MEMORY_CONFIG` | 记忆配置路径；**dev 默认 `config/memory.yml`（全开）**；production 未设时自动用 `memory.production.example.yml` |
 | `MEMORY_ADMIN_API_KEY` | purge/retention 专用 Key（默认同 `CHAT_API_KEY`） |
-| `RAG_TENANT_ID` | RAG 检索 tenant（显式覆盖；未设时 dev 对齐 `tenant_id`，见 [TENANT.md](../document/memory/TENANT.md)） |
-| `RAG_LEGACY_DEFAULT` | dev 下存在旧离线索引时是否回退 `default`（默认 `true`） |
+| `RAG_TENANT_ID` | RAG 检索 tenant（显式覆盖；未设时对齐 `tenant_id`，未知租户不回退 `default`，见 [TENANT.md](../document/memory/TENANT.md)） |
 | `AGENT_DEBUG` / `MEMORY_RUNTIME_DEBUG` | 开启 Agent / 记忆 NDJSON 调试 trace |
 | `CHAT_API_KEY` | API Key（可选） |
 | `CHAT_RATE_LIMIT_REDIS_URL` | 分布式限流 Redis URL（可选） |

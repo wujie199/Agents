@@ -167,18 +167,28 @@ def _extract_tool_calls_from_response(response: Any) -> list[dict[str, Any]]:
     return []
 
 
-def _extract_prompt_tokens(response: Any) -> int | None:
+def _extract_usage_int(response: Any, *keys: str) -> int | None:
     usage = getattr(response, "usage", None)
     if usage is not None:
-        raw = getattr(usage, "prompt_tokens", None)
-        if raw is not None:
-            return int(raw)
+        for key in keys:
+            raw = getattr(usage, key, None)
+            if raw is not None:
+                return int(raw)
     if isinstance(response, dict):
         usage_dict = response.get("usage") or {}
-        raw = usage_dict.get("prompt_tokens")
-        if raw is not None:
-            return int(raw)
+        for key in keys:
+            raw = usage_dict.get(key)
+            if raw is not None:
+                return int(raw)
     return None
+
+
+def _extract_prompt_tokens(response: Any) -> int | None:
+    return _extract_usage_int(response, "prompt_tokens", "input_tokens")
+
+
+def _extract_completion_tokens(response: Any) -> int | None:
+    return _extract_usage_int(response, "completion_tokens", "output_tokens")
 
 
 # ── 流式 tool_call 增量处理 ──
@@ -356,10 +366,14 @@ class PortChatModel(BaseChatModel):
         tool_calls = _extract_tool_calls_from_response(response)
 
         usage_tokens = _extract_prompt_tokens(response)
-        if usage_tokens is not None:
-            extra = getattr(self.run_ctx, "extra", None)
-            if isinstance(extra, dict):
+        completion_tokens = _extract_completion_tokens(response)
+        extra = getattr(self.run_ctx, "extra", None)
+        if isinstance(extra, dict):
+            if usage_tokens is not None:
                 extra["_last_llm_prompt_tokens"] = usage_tokens
+                extra["prompt_tokens"] = usage_tokens
+            if completion_tokens is not None:
+                extra["completion_tokens"] = completion_tokens
 
         # 提取 reasoning_content（推理模型思考过程）
         additional_kwargs: dict[str, Any] = {}

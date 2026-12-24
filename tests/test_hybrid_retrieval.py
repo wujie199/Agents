@@ -92,6 +92,58 @@ def test_filter_by_rerank_min_score():
     assert filter_by_rerank_min_score(evs, 0.8, rerank_applied=False) == evs
     assert filter_by_rerank_min_score(evs, None, rerank_applied=True) == evs
 
+
+def test_mock_rerank_chinese_overlap():
+    from knowledge.rag.components.rerank.mock import MockRerankModel
+
+    ranked = MockRerankModel().rerank(
+        "尘盒多久清理一次",
+        [
+            "保修期限为整机 1-2 年。",
+            "尘盒多久清理一次？普通家庭 2-3 天清理一次。",
+        ],
+        top_n=2,
+    )
+    assert ranked[0]["index"] == 1
+    assert ranked[0]["score"] > ranked[1]["score"]
+
+
+def test_missing_local_rerank_weights_skip_mock(tmp_path):
+    from dataclasses import replace
+
+    from knowledge.rag.components.rerank.registry import build_rerank
+    from knowledge.rag.config.pipeline import RagPipelineConfig
+    from knowledge.rag.config.rerank import RerankConfig
+
+    base = RagPipelineConfig()
+    cfg = replace(
+        base,
+        retrieval=replace(
+            base.retrieval,
+            enable_rerank=True,
+            use_mock_rerank_fallback=True,
+        ),
+        rerank=RerankConfig(
+            backend="local_bge",
+            model_path=str(tmp_path / "missing-rerank"),
+            device="cpu",
+        ),
+    )
+    assert build_rerank(cfg) is None
+
+    partial = tmp_path / "partial-rerank"
+    partial.mkdir()
+    (partial / "config.json").write_text("{}", encoding="utf-8")
+    cfg_partial = replace(
+        cfg,
+        rerank=RerankConfig(
+            backend="local_bge",
+            model_path=str(partial),
+            device="cpu",
+        ),
+    )
+    assert build_rerank(cfg_partial) is None
+
     raw = [{"id": "1", "content": "hello", "score": 0.8, "metadata": {"doc_id": "d1"}}]
     evs = search_results_to_evidences(raw, SourceType.VECTOR)
     assert len(evs) == 1

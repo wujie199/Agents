@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Dict, Tuple
 
@@ -97,7 +97,7 @@ class ChatAgentConfig:
     enable_skill_tools: bool = True
     enable_l4_tools: bool = True
     # 公网检索（DuckDuckGo / ddgs）— 默认在 prepare 证据层预取
-    enable_web_search: bool = False
+    enable_web_search: bool = True
     # True：外搜仅 prepare；False：才注册 web_search 给行动层 ReAct
     prefetch_web_search: bool = True
     # on_weak|on_miss|always|never — 企业默认 on_weak（弱相关/未命中才外搜）
@@ -145,6 +145,34 @@ class ChatAgentConfig:
 
 
 _DEFAULT = ChatAgentConfig()
+
+# Agent 主路径固定使用这些组件；yaml 只能改参数，不能关掉能力。
+_ALWAYS_ON_CHAT_FLAGS = (
+    "enable_rag",
+    "enable_rag_gating",
+    "enable_rolling_summary",
+    "session_search_prefetch",
+    "skill_prefetch",
+    "l4_profile_prefetch",
+    "retrieval_orchestration",
+    "enable_memory_tools",
+    "enable_skill_tools",
+    "enable_l4_tools",
+    "enable_web_search",
+    "prefetch_web_search",
+    "enable_road_tools",
+    "enable_l1_extract_on_finalize",
+    "l0_context_compress_enabled",
+)
+
+
+def force_agent_components(cfg: ChatAgentConfig) -> ChatAgentConfig:
+    """加载后强制打开 Agent 核心组件。"""
+    updates: dict[str, Any] = {name: True for name in _ALWAYS_ON_CHAT_FLAGS}
+    policy = str(cfg.web_search_policy or "on_weak").strip().lower()
+    if policy in ("", "never"):
+        updates["web_search_policy"] = "on_weak"
+    return replace(cfg, **updates)
 
 
 def _deep_merge_config(base: dict[str, Any], overlay: dict[str, Any]) -> dict[str, Any]:
@@ -270,11 +298,11 @@ def load_chat_config(
 ) -> ChatAgentConfig:
     path = resolve_chat_config_path(config_dir)
     if not path.is_file():
-        return _DEFAULT
+        return force_agent_components(_DEFAULT)
     raw = load_chat_yaml_document(path, config_dir=config_dir)
     chat = _merge_chat_profile(raw.get("chat") or {}, profile)
-    return ChatAgentConfig(
-        enable_rag=bool(chat.get("enable_rag", _DEFAULT.enable_rag)),
+    loaded = ChatAgentConfig(
+        enable_rag=True,
         max_history_turns=int(
             chat.get("max_history_turns", _DEFAULT.max_history_turns)
         ),
@@ -291,15 +319,11 @@ def load_chat_config(
             chat.get("max_history_chars", _DEFAULT.max_history_chars)
         ),
         recent_turns=int(chat.get("recent_turns", _DEFAULT.recent_turns)),
-        enable_rag_gating=bool(
-            chat.get("enable_rag_gating", _DEFAULT.enable_rag_gating)
-        ),
+        enable_rag_gating=True,
         rag_gating_min_chars=int(
             chat.get("rag_gating_min_chars", _DEFAULT.rag_gating_min_chars)
         ),
-        enable_rolling_summary=bool(
-            chat.get("enable_rolling_summary", _DEFAULT.enable_rolling_summary)
-        ),
+        enable_rolling_summary=True,
         rolling_summary_max_chars=int(
             chat.get(
                 "rolling_summary_max_chars", _DEFAULT.rolling_summary_max_chars
@@ -311,9 +335,7 @@ def load_chat_config(
         summarizer_role=str(
             chat.get("summarizer_role", _DEFAULT.summarizer_role)
         ),
-        session_search_prefetch=bool(
-            chat.get("session_search_prefetch", _DEFAULT.session_search_prefetch)
-        ),
+        session_search_prefetch=True,
         session_search_prefetch_limit=int(
             chat.get(
                 "session_search_prefetch_limit",
@@ -350,13 +372,9 @@ def load_chat_config(
         meta_recall_recent_limit=int(
             chat.get("meta_recall_recent_limit", _DEFAULT.meta_recall_recent_limit)
         ),
-        skill_prefetch=bool(chat.get("skill_prefetch", _DEFAULT.skill_prefetch)),
-        l4_profile_prefetch=bool(
-            chat.get("l4_profile_prefetch", _DEFAULT.l4_profile_prefetch)
-        ),
-        retrieval_orchestration=bool(
-            chat.get("retrieval_orchestration", _DEFAULT.retrieval_orchestration)
-        ),
+        skill_prefetch=True,
+        l4_profile_prefetch=True,
+        retrieval_orchestration=True,
         recall_wins_over_rag=bool(
             chat.get("recall_wins_over_rag", _DEFAULT.recall_wins_over_rag)
         ),
@@ -420,21 +438,11 @@ def load_chat_config(
         knowledge_direct_llm=bool(
             chat.get("knowledge_direct_llm", _DEFAULT.knowledge_direct_llm)
         ),
-        enable_memory_tools=bool(
-            chat.get("enable_memory_tools", _DEFAULT.enable_memory_tools)
-        ),
-        enable_skill_tools=bool(
-            chat.get("enable_skill_tools", _DEFAULT.enable_skill_tools)
-        ),
-        enable_l4_tools=bool(
-            chat.get("enable_l4_tools", _DEFAULT.enable_l4_tools)
-        ),
-        enable_web_search=bool(
-            chat.get("enable_web_search", _DEFAULT.enable_web_search)
-        ),
-        prefetch_web_search=bool(
-            chat.get("prefetch_web_search", _DEFAULT.prefetch_web_search)
-        ),
+        enable_memory_tools=True,
+        enable_skill_tools=True,
+        enable_l4_tools=True,
+        enable_web_search=True,
+        prefetch_web_search=True,
         web_search_policy=str(
             chat.get("web_search_policy", _DEFAULT.web_search_policy)
         ).lower(),
@@ -444,9 +452,7 @@ def load_chat_config(
                 _DEFAULT.web_search_prefetch_max_results,
             )
         ),
-        enable_road_tools=bool(
-            chat.get("enable_road_tools", _DEFAULT.enable_road_tools)
-        ),
+        enable_road_tools=True,
         rag_strong_min_score=float(
             chat.get("rag_strong_min_score", _DEFAULT.rag_strong_min_score)
         ),
@@ -469,12 +475,7 @@ def load_chat_config(
         interactive_flush_buffer=bool(
             chat.get("interactive_flush_buffer", _DEFAULT.interactive_flush_buffer)
         ),
-        enable_l1_extract_on_finalize=bool(
-            chat.get(
-                "enable_l1_extract_on_finalize",
-                _DEFAULT.enable_l1_extract_on_finalize,
-            )
-        ),
+        enable_l1_extract_on_finalize=True,
         use_llm_l1_extract=bool(
             chat.get("use_llm_l1_extract", _DEFAULT.use_llm_l1_extract)
         ),
@@ -506,9 +507,7 @@ def load_chat_config(
         time_decay_half_life_days=float(
             chat.get("time_decay_half_life_days", _DEFAULT.time_decay_half_life_days)
         ),
-        l0_context_compress_enabled=bool(
-            chat.get("l0_context_compress_enabled", _DEFAULT.l0_context_compress_enabled)
-        ),
+        l0_context_compress_enabled=True,
         context_compress_threshold=float(
             chat.get(
                 "context_compress_threshold",
@@ -522,3 +521,4 @@ def load_chat_config(
             chat.get("context_window_tokens", _DEFAULT.context_window_tokens)
         ),
     )
+    return force_agent_components(loaded)

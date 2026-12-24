@@ -7,7 +7,8 @@
 # - 未在表中登记的用户 → 同上（acl.unregistered_own_docs，默认 true）
 # - users 整表缺失时：看 acl.unconfigured_allow_all_docs（开发默认 true）
 # - cross_user_docs: true → 可读他人上传；默认 false 仅本人
-# - 无归属文档默认拒绝（除非 cross_user_docs）
+# - 无归属文档视为本租户共享（通过 doc ACL 后可读）
+# - 有归属文档默认仅本人可读，cross_user_docs 才可读他人上传
 #
 # 生产可设 unregistered_own_docs: false 恢复「未登记不可读」。
 

@@ -25,8 +25,6 @@ async def enrich_l1_before_finalize(
 ) -> int:
     """finalize 前：从 L2 抽取 KV 写入 pending L1。返回 pending 条数。"""
     cfg = chat_cfg or load_chat_config()
-    if not cfg.enable_l1_extract_on_finalize:
-        return 0
 
     memory = ctx.require_memory()
     turns = await fetch_turn_history(

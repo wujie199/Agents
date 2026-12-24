@@ -31,6 +31,7 @@ def _ctx() -> RunContext:
 @pytest.mark.asyncio
 async def test_enrich_l1_skipped_when_disabled():
     ctx = _ctx()
+    ctx.require_memory().list_turns = AsyncMock(return_value=[])
     n = await enrich_l1_before_finalize(
         ctx, ChatAgentConfig(enable_l1_extract_on_finalize=False)
     )

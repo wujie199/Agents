@@ -45,6 +45,7 @@ CLI：`python knowledge/run_rag_e2e.py path/to/file.txt`
 | `run_rag_e2e.py` | ingest → index → retrieve 端到端演示 |
 | `run_rag_eval.py` | RAGAS 评测 CLI |
 | `run_ragas_web.py` | RAGAS 评测 Gradio UI（默认端口 7862） |
+| `interfaces/web/eval_app.py` | Agent 组件 / 场景自动化评测台（默认端口 7863） |
 | `build_rag_eval_dataset.py` | 生成 golden JSONL |
 | `replay_embedding_dlq.py` | 重放 embedding 写入失败 DLQ |
 

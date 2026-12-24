@@ -1,0 +1,12 @@
+# 运行时公共配置。各组件门槛写在对应测试集里。
+name: runtime
+base_url: http://127.0.0.1:8080
+tenant_id: default
+engine: langgraph
+timeout_sec: 180
+end_session: true
+require_health: true
+repeat: 1
+max_steps: 12
+thresholds:
+  latency_p95_ms: { max: 180000 }

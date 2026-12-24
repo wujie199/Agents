@@ -1,0 +1,37 @@
+name: chitchat
+component: routing
+kind: scenario
+runner: chat
+version: "2026-12-23"
+description: 寒暄场景，不应拿知识库作答。
+gate:
+  min_pass_rate: 1.0
+  thresholds:
+    pass_rate: { min: 1.0 }
+cases:
+  - id: chat_01
+    title: 寒暄不走知识库作答
+    component: routing
+    scenario: chitchat
+    tags: [scenario, chitchat]
+    turns:
+      - message: 你好
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: true
+      evidence_count_max: 0
+      not_contains: ["尘盒多久清理", "首次使用扫地机器人需要做什么"]
+  - id: chat_02
+    title: 感谢不应检索知识库
+    component: routing
+    scenario: chitchat
+    tags: [scenario, chitchat]
+    turns:
+      - message: 谢谢你
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: true
+      evidence_count_max: 0
+      not_contains: ["尘盒多久清理", "首次使用扫地机器人需要做什么"]

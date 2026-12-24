@@ -1,0 +1,29 @@
+name: routing
+component: routing
+kind: component
+runner: routing
+version: "2026-12-23"
+description: 路由组件评测，复用 routing golden，不调用大模型。
+runner_config:
+  fixture: agent_eval/datasets/golden/routing/routing_golden.yml
+  clarify_queries:
+    - 帮我查一下
+    - 查一下
+gate:
+  min_pass_rate: 1.0
+  blocker_must_pass: true
+  thresholds:
+    intent_accuracy: { min: 1.0 }
+    rag_decision_accuracy: { min: 1.0 }
+    clarify_accuracy: { min: 1.0 }
+cases:
+  - id: routing_component_job
+    title: 意图与检索路由评测
+    component: routing
+    scenario: routing
+    tags: [component, routing]
+    blocker: true
+    turns:
+      - message: routing component eval job
+    expect:
+      nonempty: false

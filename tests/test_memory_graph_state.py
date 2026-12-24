@@ -33,7 +33,7 @@ def _ctx(**extra) -> RunContext:
 
 
 def test_resolve_memory_path():
-    assert resolve_memory_path(ChatAgentConfig(enable_memory_tools=False)) == "path_a"
+    assert resolve_memory_path(ChatAgentConfig(enable_memory_tools=False)) == "path_b"
     assert resolve_memory_path(ChatAgentConfig(enable_memory_tools=True)) == "path_b"
 
 

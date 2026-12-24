@@ -67,9 +67,6 @@ python -m tools.langfuse_synthetic \
 
 # 每轮结束后释放 session
 python -m tools.langfuse_synthetic --count 500 --end-session
-
-# 关闭 RAG（更多 chitchat/direct 路径样本）
-python -m tools.langfuse_synthetic --count 200 --enable-rag false
 ```
 
 ## 限流建议

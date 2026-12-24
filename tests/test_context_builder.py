@@ -40,6 +40,8 @@ def test_is_vague_query():
     assert not is_vague_query("查一下 Redis 怎么配")
     assert not is_vague_query("刚才说的那个方案怎么样了")
     assert not is_vague_query("介绍一下道路平面设计")
+    assert not is_vague_query("拖布多久更换")
+    assert not is_vague_query("问过哪些问题")
 
 
 def test_should_run_rag_gates_vague():
@@ -57,12 +59,14 @@ def test_is_recall_stored_fact_query():
 
 def test_is_recall_query():
     assert is_recall_query("之前问过你什么问题")
+    assert is_recall_query("问过哪些问题")
     assert not is_recall_query("今天天气怎么样")
 
 
 def test_is_meta_recall_query():
     assert is_meta_recall_query("之前问过你什么问题")
     assert is_meta_recall_query("我们聊过什么")
+    assert is_meta_recall_query("问过哪些问题")
     assert not is_meta_recall_query("上次说的清洁方案怎么样了")
     assert not is_meta_recall_query("之前说过什么品牌")
     assert not is_meta_recall_query("如何选择扫地机器人")

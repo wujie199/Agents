@@ -114,6 +114,9 @@ async def test_prefetch_session_recall_strips_thinking():
     memory.session_search = AsyncMock(
         return_value="摘要<think>hidden</think>"
     )
+    memory.list_recent_turns = AsyncMock(
+        return_value=[{"role": "user", "content": "摘要<think>hidden</think>"}]
+    )
     ctx = RunContext(
         request=RequestContext(
             tenant_id="t1",

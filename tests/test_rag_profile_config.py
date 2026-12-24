@@ -76,7 +76,7 @@ def test_load_general_profile_config():
     assert cfg.chunk_pipeline.max_table_chars <= 900
     assert cfg.chunk_pipeline.prefer_html_tables is False
     assert cfg.chunk_pipeline.contextual_prefix_max_chars <= 100
-    assert cfg.rewrite.two_stage.enabled is False
+    assert cfg.rewrite.two_stage.enabled is True
 
 
 def test_load_faq_profile_config():
@@ -93,8 +93,8 @@ def test_load_faq_profile_config():
     assert cfg.ingest.native_mode == "layout_text_layer"
     assert cfg.enable_chunk_dedupe is False
     assert cfg.ingest.enable_header_footer_dedup is True
-    assert cfg.retrieval.enable_router is False
-    assert cfg.rewrite.enable_multi_query is False
+    assert cfg.retrieval.enable_router is True
+    assert cfg.rewrite.enable_multi_query is True
     assert cfg.metadata.rules
     assert cfg.cleaners is not None
     assert "default" in cfg.cleaners
@@ -114,7 +114,7 @@ def test_load_contract_profile_config():
     assert cfg.ingest.enable_text_layer is True
     assert cfg.ingest.native_mode == "layout_text_layer"
     assert cfg.retrieval.hybrid_weights == [0.5, 0.5]
-    assert cfg.retrieval.enable_router is False
+    assert cfg.retrieval.enable_router is True
     assert cfg.metadata.rules
     assert cfg.cleaners is not None
     assert "legal" in str(cfg.cleaners)

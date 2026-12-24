@@ -15,7 +15,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from memory.evaluation.run import run_memory_eval_job
 
-_GOLDEN_DIR = REPO_ROOT / "var" / "data" / "memory_eval" / "golden"
+_GOLDEN_DIR = REPO_ROOT / "agent_eval" / "datasets" / "golden" / "memory"
 
 
 def _resolve_dataset_path(ds: str) -> Path:
@@ -36,7 +36,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Memory golden evaluation")
     parser.add_argument(
         "--dataset",
-        default="var/data/memory_eval/golden/enterprise.jsonl",
+        default="agent_eval/datasets/golden/memory/enterprise.jsonl",
     )
     parser.add_argument(
         "--datasets",

@@ -32,6 +32,7 @@ DEFAULT_MEMORY_CONFIG: dict[str, Any] = {
     "memory_summarizer_role": "memory_summarizer_llm",
     "use_llm_compress": True,
     "use_llm_summarize": True,
+    "l0_context_compress_enabled": True,
     "enable_session_vector_index": True,
     "session_vector_dir": "var/data/session_vectors",
     "session_vector_collection": "session_messages",
@@ -111,4 +112,21 @@ def load_memory_config(config_path: str = "config/memory.yml") -> dict[str, Any]
     if loaded or path.exists():
         cfg.update(loaded)
     cfg["_config_path"] = str(path if path.exists() or env_path else config_path)
+    return force_memory_components(cfg)
+
+
+def force_memory_components(cfg: dict[str, Any]) -> dict[str, Any]:
+    """记忆组件固定启用：向量索引、冷归档、L4 画像。"""
+    cfg = dict(cfg)
+    cfg["enable_session_vector_index"] = True
+    cfg["enable_cold_archive"] = True
+    cfg["session_hybrid_search"] = True
+    cfg["session_search_cold_fallback"] = True
+    cfg["l0_context_compress_enabled"] = True
+    provider = str(cfg.get("provider") or cfg.get("l4_provider") or "file").strip().lower()
+    if provider in ("none", "noop", "builtin_only", "builtin", ""):
+        cfg["provider"] = "file"
+    backend = str(cfg.get("external_profiles_backend") or "file").strip().lower()
+    if backend in ("none", "noop", ""):
+        cfg["external_profiles_backend"] = "file"
     return cfg

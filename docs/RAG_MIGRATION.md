@@ -63,8 +63,8 @@ python knowledge/build_rag_eval_dataset.py --merge-txt
 
 见 **[RAG_BUSINESS_QUERY.md](./RAG_BUSINESS_QUERY.md)**。
 
-- `retrieval.enable_router: true` → `RetrievalRouter`（生产 example）
-- `enable_router: false` + `enable_hybrid: true` → hybrid（faq/contract 默认）
+- 在线检索固定走 `RetrievalRouter` + 混合检索（向量 + BM25）+ 精排
+- `auto_route` 只决定无 `plan` 时是否自动分类
 
 ## Graph 二期
 

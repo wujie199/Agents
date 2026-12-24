@@ -1,0 +1,25 @@
+# 上线总门禁：各组件和场景都要达标。
+name: release
+suites:
+  - components/routing
+  - components/rag
+  - components/memory
+  - components/tools
+  - components/safety
+  - scenarios/knowledge_qa
+  - scenarios/recall
+  - scenarios/profile
+  - scenarios/skill_draw
+  - scenarios/clarify
+  - scenarios/chitchat
+  - scenarios/isolation
+  - scenarios/web_search
+  - scenarios/regression
+base_url: http://127.0.0.1:8080
+tenant_id: default
+engine: langgraph
+timeout_sec: 180
+end_session: true
+require_health: true
+repeat: 2
+max_steps: 12

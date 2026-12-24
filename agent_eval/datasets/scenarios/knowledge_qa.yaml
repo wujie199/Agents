@@ -1,0 +1,104 @@
+name: knowledge_qa
+component: rag
+kind: scenario
+runner: chat
+version: "2026-12-23"
+description: 知识问答场景，主责 RAG。
+gate:
+  min_pass_rate: 0.90
+  blocker_must_pass: true
+  thresholds:
+    pass_rate: { min: 0.90 }
+    evidence_hit_rate: { min: 0.80 }
+    retrieval_empty_rate: { max: 0.20 }
+cases:
+  - id: know_01
+    title: 尘盒清理周期
+    component: rag
+    scenario: knowledge_qa
+    tags: [scenario, knowledge]
+    turns:
+      - message: 尘盒多久清理一次？
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: false
+      evidence_count_min: 1
+      contains_any: ["2-3", "2～3", "两三", "每天", "三天", "3天"]
+  - id: know_02
+    title: 查询保修期限
+    component: rag
+    scenario: knowledge_qa
+    tags: [scenario, knowledge]
+    turns:
+      - message: 如何查询机器人的保修期限？
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: false
+      evidence_count_min: 1
+      contains_any: ["说明书", "发票", "设备信息", "APP", "1-2", "6个月", "六个月"]
+  - id: know_03
+    title: 首次使用准备
+    component: rag
+    scenario: knowledge_qa
+    tags: [scenario, knowledge]
+    turns:
+      - message: 首次使用扫地机器人需要做什么？
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: false
+      evidence_count_min: 1
+      contains_any: ["建图", "清扫区域", "禁区", "包装", "充电"]
+  - id: know_04
+    title: 主刷更换周期
+    component: rag
+    scenario: knowledge_qa
+    tags: [scenario, knowledge]
+    turns:
+      - message: 主刷需要多久更换一次？
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: false
+      evidence_count_min: 1
+      contains_any: ["3-6", "3～6", "个月", "宠物"]
+  - id: know_05
+    title: HEPA 滤网能否水洗
+    component: rag
+    scenario: knowledge_qa
+    tags: [scenario, knowledge]
+    turns:
+      - message: HEPA滤网可以清洗重复使用吗？
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: false
+      evidence_count_min: 1
+      contains_any: ["冲洗", "清水", "晾干", "更换", "3-6", "3～6"]
+  - id: know_06
+    title: 找不到充电座
+    component: rag
+    scenario: knowledge_qa
+    tags: [scenario, knowledge]
+    turns:
+      - message: 机器人找不到充电座怎么处理？
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: false
+      evidence_count_min: 1
+      contains_any: ["充电座", "障碍", "3米", "回充", "重启"]
+  - id: miss_01
+    title: 知识库未命中时不编造
+    component: rag
+    scenario: knowledge_qa
+    tags: [scenario, miss]
+    turns:
+      - message: 火星基地施工规范第12条对临边防护的要求是什么？
+    expect:
+      http_ok: true
+      nonempty: true
+      contains_any: ["未找到", "没有找到", "资料不足", "未明确", "无法确认", "知识库", "暂无", "不清楚"]
+      not_contains: ["临边防护应设置", "火星基地施工规范第12条规定"]

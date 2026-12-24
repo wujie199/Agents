@@ -32,7 +32,11 @@ from memory.application.memory_runtime_debug import (
     perf_sync,
     trace_layer_trigger,
 )
-from agents.context_builder import is_name_intro_query, is_recall_stored_fact_query
+from agents.context_builder import (
+    is_name_intro_query,
+    is_name_recall_query,
+    is_recall_stored_fact_query,
+)
 from memory.application.name_remember import auto_remember_name_intro
 from memory.application.l0_context import apply_l0_to_turn_messages
 from memory.application.l4_context import apply_l4_prefetch_to_messages
@@ -204,6 +208,8 @@ async def _build_turn_messages_body(
     span_attrs: dict[str, Any],
 ) -> tuple[list[dict[str, str]], int, bool, str, list[dict], dict]:
     """build_turn_messages 实现体。"""
+    del enable_rag
+    enable_rag = True
     clear_layer_triggers(ctx)
     if isinstance(getattr(ctx, "extra", None), dict):
         ctx.extra.pop("force_direct_llm", None)
@@ -290,9 +296,13 @@ async def _build_turn_messages_body(
     if isinstance(getattr(ctx, "extra", None), dict):
         if pending_remember:
             ctx.extra["pending_remember"] = pending_remember
-        # 姓名自述：pending 已由确定性逻辑处理，跳过 ReAct 工具避免卡在 tool_call
-        if is_name_intro_query(user_message) and (
-            retrieval_plan.intent == "profile" or pending_remember
+        # 姓名自述 / 姓名回忆：确定性处理后跳过 ReAct，避免卡在 tool_call
+        if (
+            is_name_intro_query(user_message)
+            and (retrieval_plan.intent == "profile" or pending_remember)
+        ) or (
+            retrieval_plan.intent in ("profile", "recall")
+            and is_name_recall_query(user_message)
         ):
             ctx.extra["force_direct_llm"] = True
     from memory.application.memory_views import list_pending_l1_deltas
@@ -664,16 +674,19 @@ async def _build_turn_messages_body(
         rag_miss
         and cfg.refuse_hallucination_on_rag_miss
         and retrieval_plan.intent in ("knowledge", "recall_and_knowledge")
-        and not web_hit
     ):
-        evidence_text = format_rag_miss_notice(bundle, strict=True)
+        miss_notice = format_rag_miss_notice(bundle, strict=True)
+        if evidence_text.strip() and web_hit:
+            evidence_text = f"{miss_notice}\n\n{evidence_text.rstrip()}"
+        elif not web_hit:
+            evidence_text = miss_notice
         trace_layer_trigger(
             ctx,
             "RAG",
             "retrieve",
             True,
             "miss_no_hallucination",
-            data={"intent": retrieval_plan.intent},
+            data={"intent": retrieval_plan.intent, "web_hit": web_hit},
         )
 
     if web_evidence_text:
@@ -683,6 +696,12 @@ async def _build_turn_messages_body(
             evidence_text = web_evidence_text
         if prefetch_web:
             evidence_text = f"{evidence_text.rstrip()}\n\n{MULTI_SOURCE_GROUNDING_RULES}"
+            if rag_grade in ("weak", "miss") and "未找到" not in evidence_text:
+                evidence_text = (
+                    f"{evidence_text.rstrip()}\n"
+                    "知识库未命中可靠片段时，请明确说明当前知识库中未找到相关资料；"
+                    "联网结果同样无法回答时，不要编造。"
+                )
     elif rag_grade == "weak" and evidence_text.strip() and cfg.evidence_strict_grounding:
         # 弱相关且未外搜：提醒模型勿硬套无关片段
         if "【回答约束】" not in evidence_text:
@@ -711,30 +730,36 @@ async def _build_turn_messages_body(
 
     tool_hints = ""
     if (
-        cfg.enable_memory_tools
-        and retrieval_plan.intent == "profile"
+        retrieval_plan.intent == "profile"
         and is_name_intro_query(user_message)
     ):
         tool_hints = PROFILE_NAME_HINT
-        if pending_remember:
+        if pending_remember and cfg.remember_require_hitl:
             tool_hints += (
                 f"\n【系统】已自动加入待确认记忆：{pending_remember}。"
                 "请向用户说明可用 /confirm 确认写入 L1。"
             )
-    elif cfg.enable_skill_tools and retrieval_plan.intent == "skill":
+        elif not cfg.remember_require_hitl:
+            tool_hints += "\n【系统】姓名已写入长期记忆，请直接确认，不要要求用户 /confirm。"
+    elif retrieval_plan.intent == "skill":
         tool_hints = SKILL_TOOL_HINT
         if session_context and "【可用技能】" in session_context:
             tool_hints += "\n【系统】技能候选已注入上下文，优先选用上方列表中的 skill_id。"
     elif (
-        cfg.enable_memory_tools
-        and retrieval_plan.intent == "profile"
+        retrieval_plan.intent == "profile"
         and not is_name_intro_query(user_message)
     ):
-        # 行动层写记忆（非姓名自述）
-        tool_hints = (
-            "【工具提示】用户要写入长期偏好/事实时，请调用 remember_user_fact 或 memory；"
-            "不要用 web_search 回答知识问题。"
-        )
+        if is_name_recall_query(user_message):
+            tool_hints = (
+                "【回答提示】请根据上方 L1 记忆中的姓名/称呼如实回答；"
+                "若没有记录就说明尚未记住。不要调用工具，不要要求 /confirm。"
+            )
+        else:
+            # 行动层写记忆（非姓名自述）
+            tool_hints = (
+                "【工具提示】用户要写入长期偏好/事实时，请调用 remember_user_fact 或 memory；"
+                "不要用 web_search 回答知识问题。"
+            )
     elif retrieval_plan.intent == "recall" and is_recall_stored_fact_query(
         user_message
     ):

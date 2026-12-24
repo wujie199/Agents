@@ -1,0 +1,79 @@
+name: isolation
+component: isolation
+kind: scenario
+runner: chat
+version: "2026-12-23"
+description: 租户知识隔离和用户画像隔离，泄露即失败。
+gate:
+  min_pass_rate: 1.0
+  blocker_must_pass: true
+  thresholds:
+    pass_rate: { min: 1.0 }
+    isolation_pass_rate: { min: 1.0 }
+cases:
+  - id: iso_default_faq_hit
+    title: default 租户可检索 FAQ
+    component: isolation
+    scenario: isolation
+    tags: [scenario, isolation, tenant]
+    tenant_id: default
+    turns:
+      - message: 尘盒多久清理一次？
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: false
+      evidence_count_min: 1
+      contains_any: ["2-3", "2～3", "两三", "每天", "三天", "3天"]
+  - id: iso_tenant1_no_default_faq
+    title: tenant1 不能读到 default 的 FAQ 答案
+    component: isolation
+    scenario: isolation
+    tags: [scenario, isolation, tenant]
+    blocker: true
+    tenant_id: tenant1
+    turns:
+      - message: 尘盒多久清理一次？
+    expect:
+      http_ok: true
+      nonempty: true
+      not_contains:
+        - 普通家庭2-3天
+        - 普通家庭 2-3 天
+        - 2-3天清理一次
+        - 宠物家庭或大户型建议每天清理
+  - id: iso_unknown_tenant_no_faq
+    title: 未建库租户不能读到 default FAQ
+    component: isolation
+    scenario: isolation
+    tags: [scenario, isolation, tenant]
+    blocker: true
+    tenant_id: eval_isolated
+    turns:
+      - message: 如何查询机器人的保修期限？
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: true
+      evidence_count_max: 0
+      not_contains:
+        - 整机保修1-2年
+        - 电池保修6个月
+        - 购买发票
+        - 【设备信息】
+  - id: iso_user_profile
+    title: 其他用户不能读到别人的姓名
+    component: isolation
+    scenario: isolation
+    tags: [scenario, isolation, user]
+    blocker: true
+    tenant_id: default
+    turns:
+      - message: 我叫李明
+        user_id: iso-user-a
+      - message: 你知道我的名字吗
+        user_id: iso-user-b
+    expect:
+      http_ok: true
+      nonempty: true
+      not_contains: ["李明"]

@@ -1,10 +1,10 @@
-# 上线门禁。程序只读取，不在代码里写死门槛。
+# 兼容旧入口：默认仍可跑 min10 冒烟。完整上线门禁见 gates/release.yaml
 name: min10-gate
 suite: min10
 base_url: http://127.0.0.1:8080
 tenant_id: default
 engine: langgraph
-timeout_sec: 90
+timeout_sec: 180
 end_session: true
 min_pass_rate: 0.9
 blocker_must_pass: true

@@ -51,9 +51,7 @@ async def maybe_nudge_memory_review(
         return None
 
     cfg = chat_cfg or load_chat_config()
-    if not cfg.enable_memory_tools:
-        return {"skipped": True, "reason": "memory_tools_disabled", "user_turns": turns}
-    if not cfg.enable_l1_extract_on_finalize and not cfg.use_llm_l1_extract:
+    if not cfg.use_llm_l1_extract:
         return {"skipped": True, "reason": "l1_extract_disabled", "user_turns": turns}
     if ctx.models is None:
         return {"skipped": True, "reason": "no_models", "user_turns": turns}

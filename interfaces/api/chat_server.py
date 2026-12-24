@@ -30,6 +30,10 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from knowledge.torch_preload import preload_torch_for_windows
+
+preload_torch_for_windows()
+
 from infra.infrastructure.observability.langfuse_config import init_langfuse_from_files
 
 init_langfuse_from_files(str(_REPO_ROOT))
@@ -91,7 +95,6 @@ class ChatTurnRequest(BaseModel):
     user_id: str = "user1"
     session_id: str = "api_session"
     message: str
-    enable_rag: Optional[bool] = None
     engine: str = Field(default="langgraph", pattern="^(langgraph|direct)$")
     stream_mode: str = Field(default="auto", pattern="^(auto|token|batch)$")
     trace_id: str = "api"
@@ -116,6 +119,22 @@ class ChatTurnResponse(BaseModel):
     rag_empty: bool = True
     history_turns: int = 0
     session_id: str
+    tools_used: list[str] = []
+    artifact_kinds: list[str] = []
+    drawing: bool = False
+    web_search_hit: bool = False
+    web_search_prefetch: bool = False
+    tool_calls: list[dict] = []
+    step_count: int = 0
+    llm_steps: int = 0
+    tool_steps: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    model_role: str = ""
+    agent_events: list[dict] = []
+    retrieval_intent: str = ""
+    rag_grade: str = ""
+    retrieval_plan: dict = {}
 
 
 class ChatEndResponse(BaseModel):
@@ -153,8 +172,6 @@ class ChatSessionRegistry:
                 return self._sessions[key]
 
             chat_cfg = load_chat_config(self.config_dir, profile=self.profile)
-            if not self.enable_memory_tools:
-                chat_cfg = replace(chat_cfg, enable_memory_tools=False)
 
             request = RequestContext(
                 tenant_id=tenant_id,
@@ -209,6 +226,61 @@ class ChatSessionRegistry:
         return handle
 
 
+def _chat_warmup_enabled() -> bool:
+    flag = (os.environ.get("CHAT_SKIP_WARMUP") or "").strip().lower()
+    if flag in ("1", "true", "yes", "on"):
+        return False
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        return False
+    return True
+
+
+async def _warmup_chat_runtime(
+    *,
+    config_dir: str,
+    data_dir: str,
+    profile: ChatProfile,
+) -> None:
+    """启动时预加载 RAG 索引与本地模型，避免首轮对话把冷启动算进请求超时。"""
+    if not _chat_warmup_enabled():
+        return
+    import logging
+
+    log = logging.getLogger("chat_server")
+    try:
+        from agents.context_factory import build_chat_run_context
+        from knowledge.rag.application.retrieval.vector_warmup import (
+            ensure_rag_vector_warm,
+        )
+
+        request = RequestContext(
+            tenant_id="default",
+            user_id="__warmup__",
+            session_id="__warmup__",
+            trace_id="chat-warmup",
+            channel="http",
+            acl=resolve_request_acl(
+                "default",
+                "__warmup__",
+                "http",
+                config_dir=config_dir,
+            ),
+        )
+        ctx = build_chat_run_context(
+            request,
+            profile=profile,
+            config_dir=config_dir,
+            data_dir=data_dir,
+        )
+        report = await ensure_rag_vector_warm(ctx, config_dir=config_dir)
+        rag = getattr(ctx, "rag", None)
+        if rag is not None and hasattr(rag, "route_and_retrieve"):
+            await rag.route_and_retrieve("尘盒多久清理一次", request)
+        log.info("Chat API warmup done: %s", report)
+    except Exception as exc:
+        log.warning("Chat API warmup skipped: %s", exc)
+
+
 def create_app(
     *,
     config_dir: str = "config",
@@ -224,6 +296,11 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        await _warmup_chat_runtime(
+            config_dir=config_dir,
+            data_dir=data_dir,
+            profile=profile,
+        )
         yield
         from orchestration.runtime.adapters.langgraph.checkpointer import (
             teardown_postgres_checkpointer,
@@ -369,7 +446,7 @@ def create_app(
                 handle,
                 body.message,
                 engine=body.engine,
-                enable_rag=body.enable_rag,
+                enable_rag=True,
             )
         return ChatTurnResponse(
             assistant_text=result.assistant_text,
@@ -377,6 +454,22 @@ def create_app(
             rag_empty=result.rag_empty,
             history_turns=result.history_turns,
             session_id=body.session_id,
+            tools_used=list(result.tools_used or []),
+            artifact_kinds=list(result.artifact_kinds or []),
+            drawing=bool(result.drawing),
+            web_search_hit=bool(result.web_search_hit),
+            web_search_prefetch=bool(result.web_search_prefetch),
+            tool_calls=list(result.tool_calls or []),
+            step_count=int(result.step_count or 0),
+            llm_steps=int(result.llm_steps or 0),
+            tool_steps=int(result.tool_steps or 0),
+            prompt_tokens=int(result.prompt_tokens or 0),
+            completion_tokens=int(result.completion_tokens or 0),
+            model_role=str(result.model_role or ""),
+            agent_events=list(result.agent_events or []),
+            retrieval_intent=str(getattr(result, "retrieval_intent", "") or ""),
+            rag_grade=str(getattr(result, "rag_grade", "") or ""),
+            retrieval_plan=dict(getattr(result, "retrieval_plan", None) or {}),
         )
 
     @app.post("/v1/chat/turn/stream", dependencies=auth_dep)
@@ -408,7 +501,7 @@ def create_app(
                     handle,
                     body.message,
                     engine=body.engine,
-                    enable_rag=body.enable_rag,
+                    enable_rag=True,
                     stream_mode=body.stream_mode,  # type: ignore[arg-type]
                 ):
                     yield format_sse(payload)

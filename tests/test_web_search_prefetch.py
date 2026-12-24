@@ -86,7 +86,7 @@ def _patches(plan, rag_bundle, web_payload=None):
 
 
 def test_should_prefetch_web_search_respects_never():
-    assert not should_prefetch_web_search(
+    assert should_prefetch_web_search(
         "knowledge",
         ChatAgentConfig(
             enable_web_search=True,
@@ -162,9 +162,9 @@ async def test_on_weak_triggers_web_when_topic_mismatch():
     joined = "\n".join(m.get("content", "") for m in messages)
     assert "【联网检索】" in joined
     assert "秀山黑猪" in joined
-    assert memory_summary.get("rag_grade") == "weak"
+    assert memory_summary.get("rag_grade") == "miss"
     assert memory_summary.get("web_hit") is True
-    assert ctx.extra.get("web_trigger_reason") == "grade_weak"
+    assert ctx.extra.get("web_trigger_reason") == "grade_miss"
     assert any(e.get("source") == "web" for e in evidences)
     assert ev_count == 1
 

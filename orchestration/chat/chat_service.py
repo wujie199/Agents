@@ -182,9 +182,14 @@ async def execute_chat_turn(
     if not text:
         raise ValueError("message 不能为空")
 
-    use_rag = (
-        handle.chat_cfg.enable_rag if enable_rag is None else enable_rag
-    )
+    use_rag = True
+    extra = handle.run_ctx.extra if isinstance(getattr(handle.run_ctx, "extra", None), dict) else {}
+    extra["agent_events"] = []
+    extra["prompt_tokens"] = 0
+    extra["completion_tokens"] = 0
+    extra["model_role"] = str(getattr(handle.chat_cfg, "model_role", "") or "main_llm")
+    extra["engine"] = engine
+    handle.run_ctx.extra = extra
 
     if is_memory_runtime_debug():
         await log_turn_trace(
@@ -299,8 +304,8 @@ def _use_token_stream(
     if stream_mode == "batch":
         return False
     if stream_mode == "token":
-        return engine == "direct" and not handle.chat_cfg.enable_memory_tools
-    return engine == "direct" and not handle.chat_cfg.enable_memory_tools
+        return False
+    return False
 
 
 async def _stream_direct_token_turn(
@@ -312,7 +317,7 @@ async def _stream_direct_token_turn(
     """direct + 无工具：prepare 后 token 级流式 LLM，再 persist。"""
     ctx = handle.run_ctx
     cfg = handle.chat_cfg
-    use_rag = cfg.enable_rag if enable_rag is None else enable_rag
+    use_rag = True
 
     messages, ev_count, rag_empty, _mem_hash, evidences_summary, memory_summary = await build_turn_messages(
         ctx,
@@ -383,9 +388,7 @@ async def stream_chat_turn_events(
 ) -> AsyncIterator[str]:
     """生成 SSE JSON payload（调用方包装为 SSE）。"""
     text = (message or "").strip()
-    use_rag = (
-        handle.chat_cfg.enable_rag if enable_rag is None else enable_rag
-    )
+    use_rag = True
     perf_begin(handle.run_ctx, "stream_chat_turn_events")
     _stream_t0 = time.perf_counter()
     turn_summary: dict[str, Any] = {}

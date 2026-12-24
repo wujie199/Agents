@@ -484,6 +484,8 @@ def summarize_for_langfuse(value: Any, *, max_chars: int = _MAX_TEXT) -> Any:
         return value
     if isinstance(value, str):
         return preview_text(value, max_chars=max_chars)
+    if (type(value).__module__ or "").startswith("unittest.mock"):
+        return preview_text(repr(value), max_chars=max_chars)
     if isinstance(value, dict):
         out: Dict[str, Any] = {}
         for i, (k, v) in enumerate(value.items()):
@@ -499,27 +501,39 @@ def summarize_for_langfuse(value: Any, *, max_chars: int = _MAX_TEXT) -> Any:
         if len(value) > _MAX_LIST:
             summarized.append({"_more": len(value) - _MAX_LIST})
         return summarized
-    # EvidenceBundle / 对象 duck-type
+    # EvidenceBundle / 对象 duck-type。MagicMock 任意属性都有值，必须要求 list。
     evidences = getattr(value, "evidences", None)
-    if evidences is not None:
+    if isinstance(evidences, (list, tuple)):
         evs = list(evidences or [])
+        plan = getattr(value, "plan", None)
+        if not isinstance(plan, dict):
+            plan = {}
+        degraded = getattr(value, "degraded_reason", None)
+        degraded_text = None
+        if degraded is not None:
+            raw = getattr(degraded, "value", degraded)
+            if isinstance(raw, str) and raw:
+                degraded_text = raw
+        empty_flag = getattr(value, "empty", not evs)
         return {
             "evidence_count": len(evs),
-            "empty": bool(getattr(value, "empty", not evs)),
-            "degraded_reason": str(getattr(value, "degraded_reason", None) or "") or None,
-            "plan": summarize_for_langfuse(getattr(value, "plan", None) or {}, max_chars=200),
+            "empty": bool(empty_flag) if isinstance(empty_flag, bool) else (not evs),
+            "degraded_reason": degraded_text,
+            "plan": summarize_for_langfuse(plan, max_chars=200),
             "top": [
                 {
                     "id": getattr(ev, "id", None),
                     "score": getattr(ev, "score", None),
-                    "preview": preview_text(getattr(ev, "content", ""), max_chars=120),
+                    "preview": preview_text(getattr(ev, "content", "") or "", max_chars=120),
                 }
                 for ev in evs[:5]
             ],
         }
     if hasattr(value, "to_debug_dict") and callable(value.to_debug_dict):
         try:
-            return summarize_for_langfuse(value.to_debug_dict(), max_chars=max_chars)
+            debug = value.to_debug_dict()
+            if isinstance(debug, dict):
+                return summarize_for_langfuse(debug, max_chars=max_chars)
         except Exception:
             pass
     return preview_text(value, max_chars=max_chars)

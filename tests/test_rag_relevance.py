@@ -19,7 +19,7 @@ def test_extract_query_content_terms_specialty():
     assert "什么" not in terms
 
 
-def test_assess_rag_grade_topic_mismatch_is_weak():
+def test_assess_rag_grade_topic_mismatch_is_miss():
     cfg = ChatAgentConfig(rag_strong_min_score=0.7, rag_relevance_require_all_terms=True)
     bundle = EvidenceBundle(
         evidences=[
@@ -33,9 +33,10 @@ def test_assess_rag_grade_topic_mismatch_is_weak():
         empty=False,
     )
     result = assess_rag_grade("秀山县有什么特产", bundle, cfg)
-    assert result.grade == "weak"
+    assert result.grade == "miss"
     assert "特产" in result.missing_terms
     assert "topic_mismatch" in result.reason
+    assert result.matched_terms == ()
 
 
 def test_assess_rag_grade_strong_when_topic_and_score_ok():
@@ -81,4 +82,4 @@ def test_should_run_web_for_grade_policies():
     ) == (True, "policy_always")
     assert should_run_web_for_grade(
         "miss", ChatAgentConfig(**base, web_search_policy="never")
-    ) == (False, "policy_never")
+    ) == (True, "grade_miss")

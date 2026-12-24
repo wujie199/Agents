@@ -32,7 +32,7 @@ from knowledge.rag.evaluation.dataset_builder import (
 )
 
 DEFAULT_TXT_DIR = REPO_ROOT / "var/data/test_docs"
-DEFAULT_GOLDEN_OUTPUT = REPO_ROOT / "var/data/rag_eval/golden/test_docs_merged.jsonl"
+DEFAULT_GOLDEN_OUTPUT = REPO_ROOT / "agent_eval/datasets/golden/rag/test_docs_merged.jsonl"
 
 
 def main() -> int:
@@ -106,7 +106,7 @@ def main() -> int:
     if args.txt:
         txt = args.txt if args.txt.is_absolute() else REPO_ROOT / args.txt
         out = args.output or (
-            REPO_ROOT / "var/data/rag_eval/golden" / f"{txt.stem}.jsonl"
+            REPO_ROOT / "agent_eval/datasets/golden/rag" / f"{txt.stem}.jsonl"
         )
         out = out if out.is_absolute() else REPO_ROOT / out
         if not txt.is_file():

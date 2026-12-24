@@ -25,11 +25,8 @@ ingest:
   enable_header_footer_dedup: true
 
 retrieval:
-  enable_router: false
   auto_route: false
 
 rewrite:
-  enable_multi_query: false
   two_stage:
-    enabled: false
     require_maintenance_source: false

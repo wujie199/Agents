@@ -122,16 +122,12 @@ ingest:
   ocr_formula_model: PP-FormulaNet_plus-S
 
 retrieval:
-  enable_hybrid: true
-  enable_rerank: true
   hybrid_weights: [0.32, 0.68]
   rerank_min_score: 0.4
   auto_route: false
 
 rewrite:
-  enable_multi_query: true
   two_stage:
-    enabled: true
     top1_min_rerank: 0.75
     require_maintenance_source: true
 
@@ -167,5 +163,5 @@ eval:
     ks: [1, 3, 5]
     min_overlap_chars: 20
   output:
-    results_dir: var/data/rag_eval/results
+    results_dir: agent_eval/results/rag
     preview_chars: 500

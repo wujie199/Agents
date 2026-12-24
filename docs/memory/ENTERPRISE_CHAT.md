@@ -35,16 +35,16 @@ Chat Agent 配置（可选）：
 
 ## 2. Path B 记忆工具（Chat Agent）
 
-`enable_memory_tools=true` 时注册：
+Chat Agent 固定注册：
 
 | 工具 | 层 | 说明 |
 |------|-----|------|
 | `session_search` | L2 | scope=session/user 跨会话回忆 |
 | `remember_user_fact` | L1 | HITL 可选 |
-| `skill_search` / `run_skill` | L3 | `enable_skill_tools` |
-| `resolve_entity` / `fetch_profile_facts` | L4 | `enable_l4_tools` |
+| `skill_search` / `run_skill` | L3 | 技能检索与执行 |
+| `resolve_entity` / `fetch_profile_facts` | L4 | 画像查询 |
 
-Context 预检索：`session_search_prefetch_scope`（auto/session/user）、`skill_prefetch`、`l4_profile_prefetch`。
+Context 预检索参数：`session_search_prefetch_scope`（auto/session/user）。L3 / L4 预取固定启用。
 
 ## 3. 能力矩阵
 
@@ -85,7 +85,7 @@ Context 预检索：`session_search_prefetch_scope`（auto/session/user）、`sk
 # 快速 smoke（mock，无 LLM）
 python scripts/memory_eval.py --dataset sample.jsonl --mock-only --run-id smoke
 
-# 企业级专项（短路径自动解析到 var/data/memory_eval/golden/）
+# 企业级专项（短路径自动解析到 agent_eval/datasets/golden/memory/）
 python scripts/memory_eval.py --dataset enterprise.jsonl --mock-only
 python scripts/memory_eval.py --dataset hitl_finalize.jsonl --mock-only
 python scripts/memory_eval.py --dataset l4_merge.jsonl --mock-only
@@ -96,7 +96,7 @@ python scripts/memory_eval.py --datasets enterprise hitl_finalize l4_merge --moc
 # 真 LLM 抽取（需 ModelRegistry；不可用时自动回退 mock_extract）
 python scripts/memory_eval.py --dataset sample.jsonl --use-llm
 
-# 报告：data/memory_eval/results/{run_id}/summary.json
+# 报告：agent_eval/results/memory/{run_id}/summary.json
 ```
 
 ## 4. Checkpointer
@@ -199,7 +199,7 @@ CLI：`python memory/query_memory.py archive-health`、`checkpoint-health`
 - **硬规则 fast path**（LLM 不可覆盖）：skill / profile（含姓名自述）/ 寒暄。
 - **细策略**：`recall_strategy` = `meta_recent` | `semantic` | `browse` | `none`（由正则决定，LLM 不输出 strategy）。
 - **LLM 路由**（`retrieval_llm_router: true`）：仅 **歧义 query** 调用；`validate_llm_intent` guardrail 拒绝违背硬规则的 LLM 标签。
-- **Golden**：`tests/fixtures/routing_golden.yml`（≥50 条）+ `tests/test_routing_golden.py` CI。
+- **Golden**：`agent_eval/datasets/golden/routing/routing_golden.yml`（≥50 条）+ `tests/test_routing_golden.py` CI。
 
 ## 8. 定时任务
 

@@ -60,7 +60,6 @@ class ChatHttpRunner:
         tenant_id: str = "tenant1",
         user_id_prefix: str = "lf-synth",
         engine: str = "langgraph",
-        enable_rag: bool | None = None,
         timeout_s: float = 180.0,
         end_session: bool = False,
     ) -> None:
@@ -69,7 +68,6 @@ class ChatHttpRunner:
         self.tenant_id = tenant_id
         self.user_id_prefix = user_id_prefix
         self.engine = engine
-        self.enable_rag = enable_rag
         self.timeout_s = timeout_s
         self.end_session = end_session
 
@@ -123,8 +121,6 @@ class ChatHttpRunner:
             "engine": self.engine,
             "trace_id": trace_id,
         }
-        if self.enable_rag is not None:
-            payload["enable_rag"] = self.enable_rag
 
         t0 = time.perf_counter()
         try:

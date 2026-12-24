@@ -1,0 +1,36 @@
+name: recall
+component: memory
+kind: scenario
+runner: chat
+version: "2026-12-23"
+description: 会话回忆场景，主责记忆。
+gate:
+  min_pass_rate: 1.0
+  thresholds:
+    pass_rate: { min: 1.0 }
+    recall_hit_rate: { min: 1.0 }
+cases:
+  - id: recall_01
+    title: 会话回忆尘盒话题
+    component: memory
+    scenario: recall
+    tags: [scenario, recall]
+    turns:
+      - message: 尘盒多久清理一次？
+      - message: 我们聊过什么
+    expect:
+      http_ok: true
+      nonempty: true
+      contains_any: ["尘盒", "清理", "机器人"]
+  - id: recall_02
+    title: 回忆刚才问过的保修问题
+    component: memory
+    scenario: recall
+    tags: [scenario, recall]
+    turns:
+      - message: 如何查询机器人的保修期限？
+      - message: 我刚才问了什么
+    expect:
+      http_ok: true
+      nonempty: true
+      contains_any: ["保修", "期限"]

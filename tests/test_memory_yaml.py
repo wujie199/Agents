@@ -30,7 +30,7 @@ def test_memory_profile_vector(monkeypatch):
     monkeypatch.setenv("MEMORY_PROFILE", "vector")
     cfg = load_memory_config("config/memory.yml")
     assert cfg.get("enable_session_vector_index") is True
-    assert cfg.get("enable_cold_archive") is False
+    assert cfg.get("enable_cold_archive") is True
     assert cfg.get("session_vector_dir") == "var/data/session_vectors_dev"
 
 
@@ -68,4 +68,4 @@ def test_legacy_memory_config_env_fallback(monkeypatch):
     monkeypatch.setenv("MEMORY_CONFIG", "config/memory.dev-vector.example.yml")
     cfg = load_memory_config()
     assert cfg.get("session_vector_dir") == "var/data/session_vectors_dev"
-    assert cfg.get("enable_cold_archive") is False
+    assert cfg.get("enable_cold_archive") is True

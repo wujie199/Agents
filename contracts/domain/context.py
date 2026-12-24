@@ -30,7 +30,7 @@ class ACL:
     - ``allow_all_docs=True``：通过 doc_id 白名单检查（租户内）
     - 否则仅 ``doc_ids`` 白名单可读；空白名单 = 不可读任何文档
     - ``cross_user_docs=False``（默认）：仅可读本人上传（``owner_user_id``）；
-      无归属文档默认拒绝（需 ``cross_user_docs=True``）
+      无归属文档视为本租户共享，通过 doc ACL 后可读
     - 未登记用户可由 Identity 解析为 allow_all + cross_user=false（仅本人文档）
     """
 
@@ -51,12 +51,12 @@ class ACL:
         return doc_id in self.doc_ids
 
     def can_access_owner(self, owner_user_id: str, viewer_user_id: str) -> bool:
-        """按文档归属过滤；无 owner 不在此方法放行（由调用方按 cross_user 决定）。"""
+        """按文档归属过滤；无 owner 视为本租户共享。"""
         if self.cross_user_docs:
             return True
         owner = (owner_user_id or "").strip()
         if not owner:
-            return False
+            return True
         return owner == (viewer_user_id or "").strip()
 
     def can_use_tool(self, tool_name: str) -> bool:

@@ -16,6 +16,13 @@ from infra.tools.builtins import web_search as web_search_mod
 from infra.tools.adapters.tool_port_adapter import ToolPortAdapter
 
 
+@pytest.fixture(autouse=True)
+def _clear_web_search_cooldown():
+    web_search_mod._backend_fail_until.clear()
+    yield
+    web_search_mod._backend_fail_until.clear()
+
+
 def _ctx() -> RunContext:
     memory = MagicMock()
     memory.session_search = AsyncMock(return_value="历史片段")
@@ -33,7 +40,7 @@ def _ctx() -> RunContext:
 
 
 def test_build_memory_tools_includes_web_search_only_without_prefetch():
-    """prefetch 关闭时才把 web_search 交给行动层。"""
+    """外搜固定走 prepare 预取，不注册行动层 web_search。"""
     tools = build_memory_tools(
         _ctx(),
         ChatAgentConfig(
@@ -43,7 +50,7 @@ def test_build_memory_tools_includes_web_search_only_without_prefetch():
         ),
     )
     names = {t.name for t in tools}
-    assert "web_search" in names
+    assert "web_search" not in names
 
 
 def test_build_memory_tools_skips_web_search_when_prefetch():
@@ -68,9 +75,12 @@ def test_build_memory_tools_web_search_only():
             enable_memory_tools=False,
             enable_web_search=True,
             prefetch_web_search=False,
+            enable_road_tools=False,
         ),
     )
-    assert [t.name for t in tools] == ["web_search"]
+    names = {t.name for t in tools}
+    assert "web_search" not in names
+    assert "session_search" in names
 
 
 def test_knowledge_always_pipeline_direct():
@@ -134,22 +144,12 @@ async def test_web_search_tool_mocked():
             }
         ],
     }
-    tools = build_memory_tools(
-        _ctx(),
-        ChatAgentConfig(
-            enable_memory_tools=False,
-            enable_web_search=True,
-            prefetch_web_search=False,
-        ),
-    )
-    by_name = {t.name: t for t in tools}
     with patch(
         "infra.tools.builtins.web_search.web_search",
         new=AsyncMock(return_value=fake),
     ):
-        text = await by_name["web_search"].ainvoke(
-            {"query": "扫地机器人", "max_results": 3}
-        )
+        payload = await web_search_mod.web_search(query="扫地机器人", max_results=3)
+    text = web_search_mod.format_web_search_for_llm(payload)
     assert "example.com" in text
     assert "扫地机器人" in text
 

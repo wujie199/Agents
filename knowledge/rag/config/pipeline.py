@@ -381,4 +381,29 @@ def load_rag_pipeline_config(
     )
     cfg = _apply_rag_env_overrides(cfg)
     warn_model_instances(config_dir)
-    return cfg
+    return force_online_rag_components(cfg)
+
+
+def force_online_rag_components(cfg: RagPipelineConfig) -> RagPipelineConfig:
+    """在线检索固定使用混合检索、精排和查询改写。"""
+    retrieval = replace(
+        cfg.retrieval,
+        enable_hybrid=True,
+        enable_rerank=True,
+        enable_vector_search=True,
+        enable_bm25_search=True,
+        enable_router=True,
+    )
+    two_stage = replace(cfg.rewrite.two_stage, enabled=True)
+    rewrite = replace(
+        cfg.rewrite,
+        enable_multi_query=True,
+        enable_rule_rewrite=True,
+        two_stage=two_stage,
+    )
+    return replace(
+        cfg,
+        enable_vector_index=True,
+        retrieval=retrieval,
+        rewrite=rewrite,
+    )

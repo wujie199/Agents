@@ -28,15 +28,18 @@ def check_acl(metadata: Dict, acl: Any) -> bool:
 
 
 def check_owner(metadata: Dict, acl: Any, user_id: str) -> bool:
-    """按 owner_user_id 隔离；无归属不再视为共享（需 cross_user_docs 才可读）。"""
+    """按 owner_user_id 隔离。
+
+    无归属文档视为本租户共享知识（如离线 FAQ），租户内可读；
+    有归属文档仅本人或 ``cross_user_docs`` 可读。
+    """
     if acl is None:
         return False
     meta = metadata or {}
     owner = str(meta.get("owner_user_id") or "").strip()
     if hasattr(acl, "can_access_owner"):
-        # 无归属：仅跨用户管理员可读，避免旧共享库继续泄露
         if not owner:
-            return bool(getattr(acl, "cross_user_docs", False))
+            return True
         return bool(acl.can_access_owner(owner, user_id or ""))
     return True
 

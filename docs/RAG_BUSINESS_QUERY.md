@@ -19,10 +19,7 @@ bundle = await ctx.rag.route_and_retrieve(
 - **禁止**：在业务里拼 SQL/Cypher，或 `import` `rag/adapters/*`、`storage/adapters/chroma`
 
 组合根：`build_production_context` / `build_development_context` 已装配 `RAGPortAdapter`。  
-`config/rag.yml`（或 profile 如 `rag.faq.yml`）中：
-
-- `retrieval.enable_hybrid: true` 且 `enable_router: false` → **hybrid 向量+BM25**（当前 faq/contract 默认）
-- `retrieval.enable_router: true` → 委托 `RetrievalRouter`（三库 / 自动路由）
+在线检索固定使用混合检索（向量 + BM25）、精排、查询改写和 `RetrievalRouter`。`config/rag.yml` 只保留阈值、权重和路由参数。
 
 ---
 
@@ -129,29 +126,15 @@ bundle = await ctx.rag.route_and_retrieve(
 ```yaml
 # config/rag.yml
 retrieval:
-  enable_router: true
   auto_route: false
   primary_backend: vector
 ```
 
-此时未传 `plan` 时，始终走向量主路径。
+此时未传 `plan` 时，始终走向量主路径。混合检索、精排和查询改写仍固定启用。
 
 ---
 
-## 4. 关闭 Router，使用 hybrid 或纯向量
-
-```yaml
-# config/rag.yml
-retrieval:
-  enable_router: false
-  enable_hybrid: true   # faq/contract 默认：向量 + BM25 → rerank
-```
-
-`enable_router: false` 时 `RAGPortAdapter` 不走 `RetrievalRouter`；若 `enable_hybrid: true` 则走 `hybrid_retrieve`，否则仅向量检索。
-
----
-
-## 5. 消费结果
+## 4. 消费结果
 
 ```python
 for ev in bundle.evidences:
@@ -169,12 +152,13 @@ if bundle.is_degraded():
 
 ---
 
-## 6. 配置与组合根
+## 5. 配置与组合根
 
 | 配置项 | 含义 |
 |--------|------|
-| `enable_router` | `RAGPort` 是否委托 `RetrievalRouter` |
 | `auto_route` | 无 `plan` 时是否自动分类 |
+| `hybrid_weights` | 向量 / BM25 融合权重 |
+| `rerank_min_score` | 精排最低分 |
 | `enable_graph` | 是否允许图后端（还需 `graph_port`） |
 | `enable_sql` | 是否允许 SQL 后端（还需 `sql_port`） |
 | `enable_graph_index` | 加载时是否建图（二期） |
@@ -183,7 +167,7 @@ if bundle.is_degraded():
 
 ---
 
-## 7. 相关代码
+## 6. 相关代码
 
 | 模块 | 路径 |
 |------|------|

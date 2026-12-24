@@ -5,7 +5,6 @@
   python scripts/perf_benchmark.py                     # 单轮默认消息
   python scripts/perf_benchmark.py -m "你好"            # 自定义消息
   python scripts/perf_benchmark.py -m "你好" "介绍一下自己"  # 多轮
-  python scripts/perf_benchmark.py --no-rag             # 关闭 RAG
   python scripts/perf_benchmark.py --rounds 3           # 重复 3 轮取平均
 """
 
@@ -212,7 +211,6 @@ async def _run_single_turn(
     session_handle: ChatSessionHandle,
     user_message: str,
     *,
-    enable_rag: bool,
     engine: str,
     chat_cfg,
 ) -> float:
@@ -223,7 +221,7 @@ async def _run_single_turn(
         session_handle,
         user_message,
         engine=engine,
-        enable_rag=enable_rag,
+        enable_rag=True,
         stream_mode="auto",
     ):
         event = json.loads(payload)
@@ -243,7 +241,6 @@ async def perf_benchmark(
     session: str,
     data_dir: Path,
     config_dir: str,
-    enable_rag: bool,
     engine: str,
     profile: str,
     rounds: int,
@@ -285,7 +282,7 @@ async def perf_benchmark(
 
     print(f"性能基准测试")
     print(f"  tenant={tenant}  user={user}  session={session}")
-    print(f"  rag={'on' if enable_rag else 'off'}  engine={engine}  profile={profile}")
+    print(f"  engine={engine}  profile={profile}")
     print(f"  messages={messages}  rounds={rounds}")
     print(f"  NDJSON: {debug_log_path()}")
     print(f"  trace:  {agent_debug_log_path()}")
@@ -303,7 +300,6 @@ async def perf_benchmark(
             wall_ms = await _run_single_turn(
                 session_handle,
                 msg,
-                enable_rag=enable_rag,
                 engine=engine,
                 chat_cfg=chat_cfg,
             )
@@ -360,7 +356,6 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--session", default="perf-bench")
     parser.add_argument("--data-dir", type=Path, default=REPO_ROOT / "var/data")
     parser.add_argument("--config-dir", default="config")
-    parser.add_argument("--no-rag", action="store_true")
     parser.add_argument("--engine", choices=("langgraph", "direct"), default="langgraph")
     parser.add_argument("--profile", choices=("dev", "production"), default="dev")
     parser.add_argument("--rounds", type=int, default=1, help="重复轮次（每轮清空日志重新采集）")
@@ -377,7 +372,6 @@ def main() -> int:
             session=args.session,
             data_dir=args.data_dir,
             config_dir=args.config_dir,
-            enable_rag=not args.no_rag,
             engine=args.engine,
             profile=args.profile,
             rounds=args.rounds,

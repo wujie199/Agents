@@ -27,8 +27,4 @@ cleaners:
         min_meaningful_chars: 3
 
 retrieval:
-  enable_router: false
   auto_route: false
-
-rewrite:
-  enable_multi_query: false

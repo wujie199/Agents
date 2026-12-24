@@ -20,6 +20,22 @@ class TurnResponse:
     latency_ms: float
     error: str = ""
     raw: dict[str, Any] | None = None
+    tools_used: tuple[str, ...] = ()
+    artifact_kinds: tuple[str, ...] = ()
+    drawing: bool = False
+    web_search_hit: bool = False
+    web_search_prefetch: bool = False
+    tool_calls: tuple[dict[str, Any], ...] = ()
+    step_count: int = 0
+    llm_steps: int = 0
+    tool_steps: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    model_role: str = ""
+    agent_events: tuple[dict[str, Any], ...] = ()
+    retrieval_intent: str = ""
+    rag_grade: str = ""
+    retrieval_plan: dict[str, Any] | None = None
 
 
 class ChatApiClient:
@@ -28,7 +44,7 @@ class ChatApiClient:
         base_url: str,
         *,
         api_key: str | None = None,
-        timeout_sec: float = 90.0,
+        timeout_sec: float = 180.0,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.api_key = (api_key or "").strip() or None
@@ -58,7 +74,6 @@ class ChatApiClient:
         message: str,
         engine: str,
         trace_id: str,
-        enable_rag: bool | None = None,
         timeout_sec: float | None = None,
     ) -> TurnResponse:
         payload: dict[str, Any] = {
@@ -69,8 +84,6 @@ class ChatApiClient:
             "engine": engine,
             "trace_id": trace_id,
         }
-        if enable_rag is not None:
-            payload["enable_rag"] = enable_rag
         return self._post_turn("/v1/chat/turn", payload, timeout_sec=timeout_sec)
 
     def end_session(
@@ -128,6 +141,8 @@ class ChatApiClient:
                 session_id=str(payload.get("session_id") or ""),
                 latency_ms=latency_ms,
                 error=str(exc)[:500],
+                tools_used=(),
+                artifact_kinds=(),
             )
 
         body: Any
@@ -147,6 +162,30 @@ class ChatApiClient:
                 session_id=str(body.get("session_id") or payload.get("session_id") or ""),
                 latency_ms=latency_ms,
                 raw=body,
+                tools_used=tuple(str(item) for item in (body.get("tools_used") or []) if str(item).strip()),
+                artifact_kinds=tuple(
+                    str(item) for item in (body.get("artifact_kinds") or []) if str(item).strip()
+                ),
+                drawing=bool(body.get("drawing")),
+                web_search_hit=bool(body.get("web_search_hit")),
+                web_search_prefetch=bool(body.get("web_search_prefetch")),
+                tool_calls=tuple(
+                    item for item in (body.get("tool_calls") or []) if isinstance(item, dict)
+                ),
+                step_count=int(body.get("step_count") or 0),
+                llm_steps=int(body.get("llm_steps") or 0),
+                tool_steps=int(body.get("tool_steps") or 0),
+                prompt_tokens=int(body.get("prompt_tokens") or 0),
+                completion_tokens=int(body.get("completion_tokens") or 0),
+                model_role=str(body.get("model_role") or ""),
+                agent_events=tuple(
+                    item for item in (body.get("agent_events") or []) if isinstance(item, dict)
+                ),
+                retrieval_intent=str(body.get("retrieval_intent") or ""),
+                rag_grade=str(body.get("rag_grade") or ""),
+                retrieval_plan=dict(body.get("retrieval_plan") or {})
+                if isinstance(body.get("retrieval_plan"), dict)
+                else {},
             )
 
         error = body if isinstance(body, str) else str(body)
@@ -161,4 +200,6 @@ class ChatApiClient:
             latency_ms=latency_ms,
             error=error[:500],
             raw=body if isinstance(body, dict) else None,
+            tools_used=(),
+            artifact_kinds=(),
         )

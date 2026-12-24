@@ -660,7 +660,6 @@ async def chat_stream(
     tenant_id: str,
     user_id: str,
     session_id: str,
-    enable_rag: bool,
 ) -> AsyncGenerator[tuple[str, str], None]:
     """流式对话：yield (accumulated_text, rag_markdown)，Gradio 自动追加到消息气泡。
 
@@ -694,7 +693,6 @@ async def chat_stream(
         "turn_start",
         {
             "session_cache_hit": _sess_hit,
-            "enable_rag": enable_rag,
             "msg_chars": len(message.strip()),
         },
     )
@@ -721,28 +719,27 @@ async def chat_stream(
     # #endregion
     begin_turn_observability(handle.run_ctx)
     # 若用户在页面预热完成前就发问：在此等待同一把预热锁
-    if enable_rag:
-        try:
-            from knowledge.rag.application.retrieval.vector_warmup import (
-                ensure_rag_vector_warm,
-                get_rag_vector_warmup_status,
-            )
+    try:
+        from knowledge.rag.application.retrieval.vector_warmup import (
+            ensure_rag_vector_warm,
+            get_rag_vector_warmup_status,
+        )
 
-            st = get_rag_vector_warmup_status()
-            if st.get("phase") == "running" or st.get("task_running"):
-                yield (
-                    json.dumps(
-                        {
-                            "type": "status",
-                            "text": "⏳ 等待向量索引预热完成后检索…",
-                        },
-                        ensure_ascii=False,
-                    ),
-                    "",
-                )
-            await ensure_rag_vector_warm(handle.run_ctx, config_dir=CONFIG_DIR)
-        except Exception:
-            pass
+        st = get_rag_vector_warmup_status()
+        if st.get("phase") == "running" or st.get("task_running"):
+            yield (
+                json.dumps(
+                    {
+                        "type": "status",
+                        "text": "⏳ 等待向量索引预热完成后检索…",
+                    },
+                    ensure_ascii=False,
+                ),
+                "",
+            )
+        await ensure_rag_vector_warm(handle.run_ctx, config_dir=CONFIG_DIR)
+    except Exception:
+        pass
     req = handle.run_ctx.request
     if req is not None and not getattr(req, "trace_id", None):
         req.trace_id = uuid.uuid4().hex
@@ -776,7 +773,7 @@ async def chat_stream(
             handle,
             message,
             engine=ENGINE,
-            enable_rag=enable_rag,
+            enable_rag=True,
             stream_mode="auto",
         )
         _LLM_EVENT_TIMEOUT = 120  # 秒，与 DashScope timeout 对齐
@@ -1312,7 +1309,6 @@ def build_ui() -> gr.Blocks:
                 session_id = gr.Textbox(
                     label="会话 ID", value="chat1", interactive=True
                 )
-                enable_rag = gr.Checkbox(label="启用 RAG 知识库检索", value=True)
                 apply_identity_btn = gr.Button("✓ 应用身份", variant="secondary")
 
                 new_session_btn = gr.Button("🔄 新建会话", variant="secondary")
@@ -1374,7 +1370,7 @@ def build_ui() -> gr.Blocks:
         # ════════════════════════════════════════════════════════
 
         # ── 流式对话 ──
-        async def on_chat(message, history, tid, uid, sid, rag):
+        async def on_chat(message, history, tid, uid, sid):
             if not message.strip():
                 yield history, "", ""
                 return
@@ -1399,7 +1395,7 @@ def build_ui() -> gr.Blocks:
                 yield partial_history, "", ""
                 first_chunk = True
                 drawing_blocks: list[str] = []
-                async for text, rag_md in chat_stream(message, history, tid, uid, sid, rag):
+                async for text, rag_md in chat_stream(message, history, tid, uid, sid):
                     # 处理 status 事件：更新占位状态文本
                     if text.startswith('{"type":"status"') or text.startswith('{"type": "status"'):
                         try:
@@ -1444,12 +1440,12 @@ def build_ui() -> gr.Blocks:
 
         send_btn.click(
             on_chat,
-            inputs=[chat_input, chatbot, tenant_id, user_id, session_id, enable_rag],
+            inputs=[chat_input, chatbot, tenant_id, user_id, session_id],
             outputs=[chatbot, chat_input, rag_result],
         )
         chat_input.submit(
             on_chat,
-            inputs=[chat_input, chatbot, tenant_id, user_id, session_id, enable_rag],
+            inputs=[chat_input, chatbot, tenant_id, user_id, session_id],
             outputs=[chatbot, chat_input, rag_result],
         )
 

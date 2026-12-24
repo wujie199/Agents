@@ -70,6 +70,11 @@ _MAINTENANCE_ENTITY_TERMS: Tuple[str, ...] = (
     "充电触点",
 )
 
+_DIRECT_FAQ_RE = re.compile(
+    r"多久|多少|怎么|如何|能否|可否|可以.+吗|做什么|需要什么|有什么影响|吗[？?]?$"
+)
+_MATCH_STRIP_RE = re.compile(r"[\s？?。！!，,、．.]")
+
 
 def strip_query_templates(query: str) -> str:
     """去掉「应注意什么」等泛化问句模板，保留主题词。"""
@@ -147,7 +152,11 @@ def apply_post_rerank_maintenance_routing(
     faq_penalty: float = 0.12,
 ) -> list:
     """维护意图：rerank 后对 maintenance 加分、非 maintenance FAQ 降权并重排。"""
-    if not evidences or not detect_maintenance_intent(query):
+    if (
+        not evidences
+        or not detect_maintenance_intent(query)
+        or is_direct_faq_question(query)
+    ):
         return list(evidences)
     from dataclasses import replace
 
@@ -179,7 +188,11 @@ def apply_post_rerank_maintenance_routing(
 
 def demote_faq_template_evidences(evidences: Sequence, query: str) -> list:
     """维护意图：将 FAQ 模板 chunk 降到队尾（routing 后兜底，不删除）。"""
-    if not evidences or not detect_maintenance_intent(query):
+    if (
+        not evidences
+        or not detect_maintenance_intent(query)
+        or is_direct_faq_question(query)
+    ):
         return list(evidences)
     good = []
     faq = []
@@ -194,6 +207,20 @@ def demote_faq_template_evidences(evidences: Sequence, query: str) -> list:
         else:
             good.append(ev)
     return good + faq
+
+
+def is_direct_faq_question(query: str) -> bool:
+    """事实型 FAQ 问句：应优先直接命中的问答条目。"""
+    q = (query or "").strip()
+    if not q or has_faq_template_in_query(q):
+        return False
+    if any(k in q for k in ("保养", "维护", "清洁保养")):
+        return False
+    return bool(_DIRECT_FAQ_RE.search(q))
+
+
+def _norm_match_text(text: str) -> str:
+    return _MATCH_STRIP_RE.sub("", text or "")
 
 
 def detect_maintenance_intent(query: str) -> bool:
@@ -241,7 +268,11 @@ def boost_maintenance_evidences(
     boost: float = 0.12,
 ) -> list:
     """维护意图时对维护保养来源 chunk 加权（软路由）。"""
-    if not evidences or not detect_maintenance_intent(query):
+    if (
+        not evidences
+        or not detect_maintenance_intent(query)
+        or is_direct_faq_question(query)
+    ):
         return list(evidences)
     from dataclasses import replace
 
@@ -256,6 +287,34 @@ def boost_maintenance_evidences(
         out.append(ev)
     out.sort(key=lambda e: float(getattr(e, "score", None) or 0.0), reverse=True)
     return out
+
+
+def promote_matching_faq_evidences(evidences: Sequence, query: str) -> list:
+    """事实型 FAQ：把原文包含问句的条目提前。"""
+    if not evidences or not is_direct_faq_question(query):
+        return list(evidences)
+    needle = _norm_match_text(strip_query_templates(query))
+    if len(needle) < 4:
+        return list(evidences)
+    from dataclasses import replace
+
+    from contracts.domain.evidence import Evidence
+
+    matched = []
+    rest = []
+    for ev in evidences:
+        content = getattr(ev, "content", None) or ""
+        if needle in _norm_match_text(content) and isinstance(ev, Evidence):
+            meta = dict(ev.metadata or {})
+            new_score = max(float(ev.score or 0.0), 1.0)
+            meta["routing_score"] = new_score
+            meta["faq_match"] = True
+            matched.append(replace(ev, score=new_score, metadata=meta))
+        else:
+            rest.append(ev)
+    matched.sort(key=evidence_routing_score, reverse=True)
+    rest.sort(key=evidence_routing_score, reverse=True)
+    return matched + rest
 
 
 def maintenance_entity_suffix(query: str) -> str:

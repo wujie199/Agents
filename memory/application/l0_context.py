@@ -201,12 +201,23 @@ def store_prompt_tokens_from_response(ctx: RunContext, response: Any) -> None:
     if usage is not None:
         raw = getattr(usage, "prompt_tokens", None)
         if raw is not None:
-            _extra(ctx)["_last_llm_prompt_tokens"] = int(raw)
+            extra = _extra(ctx)
+            extra["_last_llm_prompt_tokens"] = int(raw)
+            extra["prompt_tokens"] = int(raw)
+            completion = getattr(usage, "completion_tokens", None)
+            if completion is not None:
+                extra["completion_tokens"] = int(completion)
             return
     if isinstance(response, dict):
-        raw = (response.get("usage") or {}).get("prompt_tokens")
+        usage_dict = response.get("usage") or {}
+        raw = usage_dict.get("prompt_tokens")
         if raw is not None:
-            _extra(ctx)["_last_llm_prompt_tokens"] = int(raw)
+            extra = _extra(ctx)
+            extra["_last_llm_prompt_tokens"] = int(raw)
+            extra["prompt_tokens"] = int(raw)
+            completion = usage_dict.get("completion_tokens")
+            if completion is not None:
+                extra["completion_tokens"] = int(completion)
 
 
 async def maybe_compress_turn_context(

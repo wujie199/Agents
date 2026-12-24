@@ -28,8 +28,13 @@ def test_load_chat_config_dev_profile():
     assert cfg.remember_require_hitl is False
     assert cfg.rag_min_score == 0.55
     assert cfg.max_history_turns == 6
+    assert cfg.enable_rag is True
+    assert cfg.enable_memory_tools is True
+    assert cfg.enable_skill_tools is True
+    assert cfg.enable_l4_tools is True
     assert cfg.enable_web_search is True
     assert cfg.prefetch_web_search is True
+    assert cfg.enable_road_tools is True
     assert cfg.web_search_policy == "on_weak"
     assert cfg.web_search_prefetch_max_results == 5
     assert cfg.rag_strong_min_score == 0.75
@@ -54,4 +59,6 @@ def test_slim_memory_yml_defaults(monkeypatch):
     cfg = load_memory_config(f"{CONFIG_DIR}/memory.yml")
     assert cfg.get("store_dir") == "var/data/memory_dev"
     assert cfg.get("enable_session_vector_index") is True
+    assert cfg.get("enable_cold_archive") is True
+    assert cfg.get("provider") == "file"
     assert cfg.get("retention_days") == 90

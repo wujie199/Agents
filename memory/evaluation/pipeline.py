@@ -92,10 +92,13 @@ async def eval_session_search_row(
             scope="session",
             mode="discovery",
         )
-        score = keyword_recall(summary, sample.expected_keywords)
+        text = summary or ""
+        score = keyword_recall(text, sample.expected_keywords)
+        if sample.expected_keywords and not text.strip():
+            score = 0.0
         row.score = score
         row.passed = score >= min_score
-        row.detail = (summary or "")[:400]
+        row.detail = text[:400] if text.strip() else "session_search empty"
     except Exception as exc:
         row.error = str(exc)
         row.passed = False

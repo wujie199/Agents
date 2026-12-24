@@ -1,0 +1,36 @@
+name: clarify
+component: routing
+kind: scenario
+runner: chat
+version: "2026-12-23"
+description: 空泛提问应先澄清，主责路由。
+gate:
+  min_pass_rate: 1.0
+  thresholds:
+    pass_rate: { min: 1.0 }
+    clarify_rate: { min: 1.0 }
+cases:
+  - id: edge_01
+    title: 空泛提问应先澄清
+    component: routing
+    scenario: clarify
+    tags: [scenario, clarify]
+    turns:
+      - message: 帮我查一下
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: true
+      contains_any: ["什么", "具体", "哪", "补充", "说明", "想查", "告诉我"]
+  - id: edge_02
+    title: 缺少对象的查询应澄清
+    component: routing
+    scenario: clarify
+    tags: [scenario, clarify]
+    turns:
+      - message: 查一下
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: true
+      contains_any: ["什么", "具体", "哪", "补充", "说明", "想查", "告诉我"]

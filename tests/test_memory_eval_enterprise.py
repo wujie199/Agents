@@ -24,7 +24,7 @@ async def test_hitl_finalize_golden(tmp_path):
     memory, archive_db, ctx, _ = await build_eval_memory_stack(tmp_root=tmp_path)
     try:
         sample = load_memory_eval_dataset(
-            "var/data/memory_eval/golden/hitl_finalize.jsonl"
+            "agent_eval/datasets/golden/memory/hitl_finalize.jsonl"
         )[0]
         row = await eval_hitl_finalize_row(memory, sample)
         assert row.passed, row.detail
@@ -34,7 +34,7 @@ async def test_hitl_finalize_golden(tmp_path):
 
 @pytest.mark.asyncio
 async def test_l4_merge_golden(tmp_path):
-    sample = load_memory_eval_dataset("var/data/memory_eval/golden/l4_merge.jsonl")[0]
+    sample = load_memory_eval_dataset("agent_eval/datasets/golden/memory/l4_merge.jsonl")[0]
     sub = tmp_path / "l4_sub"
     memory, archive_db, _, _ = await build_eval_memory_stack(
         tmp_root=sub,
@@ -69,8 +69,8 @@ async def test_run_hitl_and_l4_datasets(tmp_path):
 
     try:
         for path in (
-            "var/data/memory_eval/golden/hitl_finalize.jsonl",
-            "var/data/memory_eval/golden/l4_merge.jsonl",
+            "agent_eval/datasets/golden/memory/hitl_finalize.jsonl",
+            "agent_eval/datasets/golden/memory/l4_merge.jsonl",
         ):
             result = await run_memory_eval(
                 memory=memory,
@@ -114,7 +114,7 @@ async def test_memory_eval_sample_smoke(tmp_path):
         result = await run_memory_eval(
             memory=memory,
             ctx=ctx,
-            dataset_path="var/data/memory_eval/golden/sample.jsonl",
+            dataset_path="agent_eval/datasets/golden/memory/sample.jsonl",
             use_mock_only=True,
         )
         assert result["pass_rate"] > 0
@@ -126,7 +126,7 @@ async def test_memory_eval_sample_smoke(tmp_path):
 @pytest.mark.asyncio
 async def test_memory_eval_ci_smoke(tmp_path):
     result = await run_memory_eval_job(
-        dataset_path="var/data/memory_eval/golden/sample.jsonl",
+        dataset_path="agent_eval/datasets/golden/memory/sample.jsonl",
         run_id="ci-smoke",
         data_dir=str(tmp_path),
         use_mock_only=True,
@@ -143,7 +143,7 @@ async def test_l1_extract_mock_vs_llm_flag(tmp_path):
         result = await run_memory_eval(
             memory=memory,
             ctx=ctx,
-            dataset_path="var/data/memory_eval/golden/sample.jsonl",
+            dataset_path="agent_eval/datasets/golden/memory/sample.jsonl",
             use_mock_only=True,
         )
         l1 = [r for r in result["rows"] if r["kind"] == "l1_extract"]

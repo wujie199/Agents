@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 async def run_rag_eval(
     *,
     profile: EvalProfile = "dev",
-    dataset_path: str = "var/data/rag_eval/golden/test_docs_merged.jsonl",
+    dataset_path: str = "agent_eval/datasets/golden/rag/test_docs_merged.jsonl",
     mode: EvalMode = "full",
     run_id: str = "eval-run",
     sample_limit: int | None = None,
@@ -146,7 +146,7 @@ async def run_rag_eval(
             logger.exception("RAGAS evaluation failed")
 
     preview_chars = int(eval_cfg.output.get("preview_chars", 500))
-    results_root = Path(eval_cfg.output.get("results_dir") or "var/data/rag_eval/results")
+    results_root = Path(eval_cfg.output.get("results_dir") or "agent_eval/results/rag")
     output_dir = results_root / run_id
 
     detail_rows = []

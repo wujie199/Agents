@@ -1,0 +1,36 @@
+name: rag
+component: rag
+kind: component
+runner: rag_eval
+version: "2026-12-23"
+description: RAG 组件评测，覆盖检索 IR 与生成质量。golden 抽样 50 条，full 模式会生成答案。
+runner_config:
+  dataset: agent_eval/datasets/golden/rag/test_docs_merged.jsonl
+  mode: full
+  sample_limit: 50
+  profile: dev
+  skip_ragas: false
+gate:
+  min_pass_rate: 0.8
+  blocker_must_pass: true
+  thresholds:
+    hit@3: { min: 0.80 }
+    recall@5: { min: 0.80 }
+    mrr@3: { min: 0.70 }
+    ndcg@3: { min: 0.70 }
+    retrieval_empty_rate: { max: 0.20 }
+    answer_nonempty_rate: { min: 0.80 }
+    answer_overlap_rate: { min: 0.35 }
+    faithfulness: { min: 0.70, optional: true }
+    answer_correctness: { min: 0.60, optional: true }
+cases:
+  - id: rag_component_job
+    title: RAG 检索与生成评测
+    component: rag
+    scenario: retrieval
+    tags: [component, rag]
+    blocker: true
+    turns:
+      - message: RAG component eval job
+    expect:
+      nonempty: false

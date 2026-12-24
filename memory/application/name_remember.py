@@ -55,11 +55,9 @@ async def auto_remember_name_intro(
     intent: str = "",
 ) -> Optional[str]:
     """
-    profile/姓名自述时自动 remember_user_fact → pending L1。
-    返回 pending 条目描述（key=value），未写入时返回 None。
+    profile/姓名自述时自动 remember_user_fact。
+    HITL 开启时返回 pending 条目描述（key=value）；已直接写入或未写入时返回 None。
     """
-    if not cfg.enable_memory_tools:
-        return None
     if intent and intent != "profile":
         return None
     if not is_name_intro_query(query):
@@ -104,8 +102,8 @@ async def auto_remember_name_intro(
     )
     if cfg.remember_require_hitl:
         append_pending_memory_delta(ctx, delta, require_hitl=True)
-    if cfg.remember_require_hitl:
         from memory.application.memory_metrics import record_l1_pending
 
         record_l1_pending(ctx)
-    return f"{key}={name}"
+        return f"{key}={name}"
+    return None

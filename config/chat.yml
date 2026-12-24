@@ -10,17 +10,11 @@ chat:
   session_search_prefetch_limit: 3
   session_search_prefetch_max_chars: 1200
   session_search_llm_on_recall: false
-  # 公网检索：主路径 A 在 prepare 证据层预取（不靠 ReAct 调工具）
-  enable_web_search: true
-  # True：外搜仅 prepare 注入；False：才把 web_search 注册给行动层 ReAct（调试用）
-  prefetch_web_search: true
-  # 道路 CAD：draw_road / list_road_types / workspace_info 注册给行动层 ReAct
-  enable_road_tools: true
-  # 主路径生成层固定直连（knowledge/recall/寒暄）；仅 skill/profile 行动层走 ReAct
-  knowledge_direct_llm: true
-  # on_weak|on_miss|always|never — 内检优先，弱相关/未命中再外搜
+  # 公网检索：主路径 A 在 prepare 证据层预取；组件固定启用，此处只保留策略参数
   web_search_policy: on_weak
   web_search_prefetch_max_results: 5
+  # 主路径生成层固定直连（knowledge/recall/寒暄）；仅 skill/profile 行动层走 ReAct
+  knowledge_direct_llm: true
   rag_strong_min_score: 0.75
   rag_relevance_require_all_terms: true
   profiles:

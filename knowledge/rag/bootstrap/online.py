@@ -19,6 +19,7 @@ from knowledge.rag.application.retrieval.rewrite_factory import (
 from knowledge.rag.application.embedding.collection import effective_collection_name
 from knowledge.rag.bootstrap.model_bridge import apply_models_to_rag_config
 from knowledge.rag.config import RagPipelineConfig, load_rag_pipeline_config
+from knowledge.rag.config.pipeline import force_online_rag_components
 from knowledge.rag.facades.knowledge_base import KnowledgeBasePortAdapter
 from knowledge.rag.facades.rag import RAGPortAdapter
 from knowledge.rag.application.cleaning_pipeline import parse_cleaning_level
@@ -123,7 +124,9 @@ def build_rag_stack(
     Returns:
         RagStack(rag, index_port, knowledge_base, embedding_model, config)
     """
-    rag_config = load_rag_pipeline_config(config_dir=config_dir)
+    rag_config = force_online_rag_components(
+        load_rag_pipeline_config(config_dir=config_dir)
+    )
     rag_config, models = apply_models_to_rag_config(
         rag_config, models, config_dir=config_dir
     )

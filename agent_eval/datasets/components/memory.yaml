@@ -1,0 +1,33 @@
+name: memory
+component: memory
+kind: component
+runner: memory_eval
+version: "2026-12-23"
+description: 记忆组件评测，使用完整 golden，L1 抽取走真实模型，不回退 mock。
+runner_config:
+  datasets:
+    - agent_eval/datasets/golden/memory/enterprise.jsonl
+    - agent_eval/datasets/golden/memory/hitl_finalize.jsonl
+    - agent_eval/datasets/golden/memory/l4_merge.jsonl
+  mock_only: false
+  require_llm: true
+gate:
+  min_pass_rate: 0.9
+  blocker_must_pass: true
+  thresholds:
+    pass_rate: { min: 0.90 }
+    session_search_recall: { min: 0.80 }
+    l1_extract_accuracy: { min: 0.80 }
+    hitl_finalize_accuracy: { min: 1.0 }
+    l4_merge_accuracy: { min: 1.0 }
+cases:
+  - id: memory_component_job
+    title: 记忆检索、抽取、HITL 与 L4 合并评测
+    component: memory
+    scenario: memory
+    tags: [component, memory]
+    blocker: true
+    turns:
+      - message: memory component eval job
+    expect:
+      nonempty: false

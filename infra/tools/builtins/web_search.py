@@ -1,4 +1,4 @@
-"""公网检索：ddgs，默认 yandex + ThreadPool 硬超时。"""
+"""公网检索：ddgs，默认 yandex → duckduckgo，失败快速降级。"""
 
 from __future__ import annotations
 
@@ -6,19 +6,22 @@ import asyncio
 import json
 import logging
 import os
+import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeout
 from typing import Any
 
 _log = logging.getLogger(__name__)
 
 # 勿用 auto（会轮询慢源）；勿用 bing（新版 ddgs 已移除）
-_DEFAULT_BACKENDS: tuple[str, ...] = ("yandex",)
-_DEFAULT_TIMEOUT_SEC = float(os.environ.get("WEB_SEARCH_TIMEOUT_SEC", "12"))
+_DEFAULT_BACKENDS: tuple[str, ...] = ("yandex", "duckduckgo")
+_DEFAULT_TIMEOUT_SEC = float(os.environ.get("WEB_SEARCH_TIMEOUT_SEC", "8"))
 _DEFAULT_BACKEND_TIMEOUT_SEC = float(
-    os.environ.get("WEB_SEARCH_BACKEND_TIMEOUT_SEC", "8")
+    os.environ.get("WEB_SEARCH_BACKEND_TIMEOUT_SEC", "5")
 )
+_BACKEND_COOLDOWN_SEC = float(os.environ.get("WEB_SEARCH_BACKEND_COOLDOWN_SEC", "45"))
 
 _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="web_search")
+_backend_fail_until: dict[str, float] = {}
 
 
 def _resolve_backends() -> tuple[str, ...]:
@@ -76,6 +79,19 @@ def _run_backend_with_timeout(
         ) from exc
 
 
+def _backend_available(backend: str) -> bool:
+    until = _backend_fail_until.get(backend, 0.0)
+    return time.monotonic() >= until
+
+
+def _mark_backend_failure(backend: str) -> None:
+    _backend_fail_until[backend] = time.monotonic() + max(1.0, _BACKEND_COOLDOWN_SEC)
+
+
+def _mark_backend_success(backend: str) -> None:
+    _backend_fail_until.pop(backend, None)
+
+
 async def _search_with_backends(
     query: str,
     max_results: int,
@@ -84,7 +100,12 @@ async def _search_with_backends(
     backend_timeout: float,
 ) -> list[dict[str, str]]:
     last_error: Exception | None = None
+    attempted = 0
     for backend in backends:
+        if not _backend_available(backend):
+            _log.info("web_search skip backend=%s (cooldown)", backend)
+            continue
+        attempted += 1
         try:
             _log.info("web_search backend=%s query=%r", backend, query[:80])
             rows = await asyncio.to_thread(
@@ -95,6 +116,7 @@ async def _search_with_backends(
                 backend_timeout,
             )
             if rows:
+                _mark_backend_success(backend)
                 _log.info(
                     "web_search ok backend=%s results=%d", backend, len(rows)
                 )
@@ -102,12 +124,16 @@ async def _search_with_backends(
             _log.info("web_search empty backend=%s", backend)
         except TimeoutError as exc:
             last_error = exc
+            _mark_backend_failure(backend)
             continue
         except Exception as exc:  # noqa: BLE001
             last_error = exc
+            _mark_backend_failure(backend)
             _log.warning("web_search backend=%s failed: %s", backend, exc)
             continue
 
+    if attempted == 0:
+        raise TimeoutError("web_search backends cooling down")
     if last_error is not None:
         raise last_error
     return []
@@ -118,7 +144,7 @@ async def web_search(
     max_results: int = 5,
     **kwargs: Any,
 ) -> dict:
-    """默认仅 yandex；ThreadPool 硬超时，避免 HTTP 200 后解析挂死阻塞 Agent。"""
+    """默认 yandex 后回退 duckduckgo；硬超时并冷却失败源，避免 miss 路径长时间阻塞。"""
     q = (query or "").strip()
     if not q:
         return {"ok": False, "error": "query 不能为空", "results": []}

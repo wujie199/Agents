@@ -23,7 +23,7 @@ from memory.application.memory_graph_state import (
 )
 from orchestration.chat.chat_config import ChatAgentConfig, load_chat_config
 from orchestration.chat.chat_nodes import fetch_turn_history, persist_user_and_assistant
-from orchestration.chat.chat_turn import ChatTurnResult
+from orchestration.chat.chat_turn import ChatTurnResult, retrieval_plan_from_ctx
 from agents.roles.retrieval_router import should_use_direct_llm_for_intent
 from agents.roles.react_turn import stream_direct_llm
 from agents.prompts.text_sanitize import strip_model_reasoning
@@ -120,11 +120,7 @@ async def run_chat_turn_langgraph(
     """执行一轮 LangGraph 对话（prepare → agent → compress → persist）。"""
     from memory.application.memory_runtime_debug import perf_mark
 
-    use_rag = (
-        session.chat_cfg.enable_rag
-        if enable_rag is None
-        else enable_rag
-    )
+    use_rag = True
     _turn_t0 = time.perf_counter()
     final = await session.runtime.ainvoke(
         session.compiled,
@@ -146,7 +142,9 @@ async def run_chat_turn_langgraph(
         max_turns=session.chat_cfg.max_history_turns,
         turn_buffer=ctx.turn_buffer,
     )
-    return ChatTurnResult(
+    from orchestration.chat.chat_observe import apply_turn_observation, observe_chat_turn
+
+    result = ChatTurnResult(
         assistant_text=final.get("assistant_text") or "",
         evidence_count=int(final.get("evidence_count") or 0),
         rag_empty=bool(final.get("rag_empty", True)),
@@ -156,10 +154,22 @@ async def run_chat_turn_langgraph(
             final.get("memory_summary"), final
         ),
         retrieval_intent=str(final.get("retrieval_intent") or ""),
+        rag_grade=str(
+            final.get("rag_grade")
+            or (
+                (final.get("memory_summary") or {}).get("rag_grade")
+                if isinstance(final.get("memory_summary"), dict)
+                else ""
+            )
+            or (ctx.extra or {}).get("rag_grade")
+            or ""
+        ),
+        retrieval_plan=retrieval_plan_from_ctx(ctx),
         memory_path=str(final.get("memory_path") or ""),
         l0_applied=bool(final.get("l0_applied")),
         pending_remember=final.get("pending_remember"),
     )
+    return apply_turn_observation(result, observe_chat_turn(ctx, final=final))
 
 
 async def _stream_direct_after_prepare(
@@ -211,7 +221,7 @@ async def _stream_direct_after_prepare_body(
                 memory_summary,
                 {
                     "retrieval_intent": str((ctx.extra or {}).get("retrieval_intent") or ""),
-                    "memory_path": "path_b" if session.chat_cfg.enable_memory_tools else "path_a",
+                    "memory_path": "path_b",
                     "pending_remember": (ctx.extra or {}).get("pending_remember"),
                     "l0_applied": False,
                 },
@@ -302,9 +312,7 @@ async def stream_chat_turn_langgraph_events(
     """LangGraph SSE：prepare meta + LLM token + done。"""
     from memory.application.memory_runtime_debug import perf_begin, perf_mark, perf_finish_turn
 
-    use_rag = (
-        session.chat_cfg.enable_rag if enable_rag is None else enable_rag
-    )
+    use_rag = True
     config = session.runtime.build_config(
         ctx, enable_rag=use_rag, chat_cfg=session.chat_cfg
     )

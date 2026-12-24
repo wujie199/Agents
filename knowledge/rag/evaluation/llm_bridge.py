@@ -171,12 +171,14 @@ def build_ragas_llm(registry: Any, eval_cfg: EvalStackConfig) -> Any:
     base_url = _provider_base_url(registry, profile)
     api_key = _resolve_api_key(profile) or "not-needed"
 
+    # Qwen/Glodon 在 enable_thinking=true 时要求 n=1；RAGAS AnswerRelevancy 会请求多次生成。
     lc_llm = ChatOpenAI(
         model=model_name,
         api_key=api_key,
         base_url=base_url,
         timeout=getattr(profile, "timeout", 120),
         temperature=0,
+        extra_body={"enable_thinking": False},
     )
 
     try:

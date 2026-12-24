@@ -13,7 +13,7 @@ REPO = Path(__file__).resolve().parents[1]
 PDF = REPO / "var/data/test_docs/扫地机器人100问.pdf"
 TXT_DIR = REPO / "var/data/test_docs"
 FAQ2 = TXT_DIR / "扫地机器人100问2.txt"
-MERGED = REPO / "var/data/rag_eval/golden/test_docs_merged.jsonl"
+MERGED = REPO / "agent_eval/datasets/golden/rag/test_docs_merged.jsonl"
 
 @pytest.mark.skipif(not MERGED.is_file(), reason="merged golden not built")
 def test_merged_golden_dataset():

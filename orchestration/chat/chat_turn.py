@@ -40,10 +40,31 @@ class ChatTurnResult:
     evidences_summary: list = None
     memory_summary: dict = None
     retrieval_intent: str = ""
+    rag_grade: str = ""
     memory_path: str = ""
     l0_applied: bool = False
     pending_remember: str | None = None
     pending_memory_delta: list = None
+    tools_used: list = None
+    artifact_kinds: list = None
+    drawing: bool = False
+    web_search_hit: bool = False
+    web_search_prefetch: bool = False
+    tool_calls: list = None
+    step_count: int = 0
+    llm_steps: int = 0
+    tool_steps: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    model_role: str = ""
+    agent_events: list = None
+    retrieval_plan: dict = None
+
+
+def retrieval_plan_from_ctx(ctx: RunContext) -> dict:
+    extra = getattr(ctx, "extra", None) or {}
+    plan = extra.get("retrieval_plan_audit") if isinstance(extra, dict) else None
+    return dict(plan) if isinstance(plan, dict) else {}
 
 
 async def run_chat_turn(
@@ -69,7 +90,7 @@ async def run_chat_turn(
 
     memory = ctx.require_memory()
     cfg = chat_cfg or load_chat_config()
-    use_rag = cfg.enable_rag if enable_rag is None else enable_rag
+    use_rag = True
     role = model_role or cfg.model_role
 
     messages, ev_count, rag_empty, _mem_hash, evidences_summary, memory_summary = await build_turn_messages(
@@ -92,13 +113,8 @@ async def run_chat_turn(
     )
     if use_direct:
         assistant_text = await invoke_direct_llm(ctx, lc_messages, cfg)
-    elif cfg.enable_memory_tools:
-        assistant_text = await invoke_react_agent(ctx, lc_messages, cfg)
     else:
-        llm = ctx.get_model(role)
-        response = await llm.ainvoke(messages)
-        store_prompt_tokens_from_response(ctx, response)
-        assistant_text = _extract_llm_text(response)
+        assistant_text = await invoke_react_agent(ctx, lc_messages, cfg)
 
     post_messages = [*messages, {"role": "assistant", "content": assistant_text}]
     compress_before = int((getattr(ctx, "extra", None) or {}).get("_l0_compress_count") or 0)
@@ -140,7 +156,9 @@ async def run_chat_turn(
     history = await fetch_turn_history(
         memory, ctx.request, max_turns=cfg.max_history_turns, turn_buffer=buf
     )
-    return ChatTurnResult(
+    from orchestration.chat.chat_observe import apply_turn_observation, observe_chat_turn
+
+    result = ChatTurnResult(
         assistant_text=assistant_text,
         evidence_count=ev_count,
         rag_empty=rag_empty,
@@ -148,8 +166,15 @@ async def run_chat_turn(
         evidences_summary=evidences_summary or [],
         memory_summary=memory_summary_out or {},
         retrieval_intent=intent,
+        rag_grade=str(
+            (memory_summary_out or {}).get("rag_grade")
+            or (ctx.extra or {}).get("rag_grade")
+            or ""
+        ),
+        retrieval_plan=retrieval_plan_from_ctx(ctx),
         memory_path=wm_state["memory_path"],
         l0_applied=l0_applied,
         pending_remember=wm_state.get("pending_remember"),
         pending_memory_delta=list(wm_state.get("pending_memory_delta") or []),
     )
+    return apply_turn_observation(result, observe_chat_turn(ctx, messages=post_messages))

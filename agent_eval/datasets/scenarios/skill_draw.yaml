@@ -1,0 +1,44 @@
+name: skill_draw
+component: tools
+kind: scenario
+runner: chat
+version: "2026-12-23"
+description: 画路技能场景，核对工具调用和图纸产物。
+gate:
+  min_pass_rate: 1.0
+  thresholds:
+    pass_rate: { min: 1.0 }
+    tool_success_rate: { min: 1.0 }
+    tool_call_rate: { min: 1.0 }
+    artifact_hit_rate: { min: 1.0 }
+cases:
+  - id: skill_01
+    title: 绘制直线道路平面图
+    component: tools
+    scenario: skill_draw
+    tags: [scenario, skill]
+    turns:
+      - message: 画一段直线道路平面图
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: true
+      tools_any: ["draw_road"]
+      drawing: true
+      artifact_any: ["svg"]
+      contains_any: ["直线", "直路", "道路", "平面", "车道"]
+  - id: skill_02
+    title: 绘制环岛平面图
+    component: tools
+    scenario: skill_draw
+    tags: [scenario, skill]
+    turns:
+      - message: 画一个环岛道路平面图
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: true
+      tools_any: ["draw_road"]
+      drawing: true
+      artifact_any: ["svg"]
+      contains_any: ["环岛", "道路", "平面"]

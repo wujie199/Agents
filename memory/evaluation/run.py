@@ -13,6 +13,21 @@ from memory.evaluation.stack_factory import (
     try_load_models,
 )
 
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+_DEFAULT_DATA_DIR = (_REPO_ROOT / "var" / "data").resolve()
+_DEFAULT_RESULTS_DIR = _REPO_ROOT / "agent_eval" / "results" / "memory"
+
+
+def _resolve_memory_eval_out_dir(data_dir: str, run_id: str) -> Path:
+    data_path = Path(data_dir)
+    if not data_path.is_absolute():
+        data_path = (_REPO_ROOT / data_path).resolve()
+    else:
+        data_path = data_path.resolve()
+    if data_path == _DEFAULT_DATA_DIR:
+        return _DEFAULT_RESULTS_DIR / run_id
+    return data_path / "memory_eval" / "results" / run_id
+
 
 async def run_memory_eval_job(
     *,
@@ -68,7 +83,7 @@ async def run_memory_eval_job(
                     await maybe
         except Exception:
             pass
-        out_dir = Path(data_dir) / "memory_eval" / "results" / run_id
+        out_dir = _resolve_memory_eval_out_dir(data_dir, run_id)
         write_memory_eval_report(result, out_dir)
         result["report_dir"] = str(out_dir)
         result["use_llm"] = use_llm

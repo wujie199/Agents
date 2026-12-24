@@ -22,7 +22,7 @@ def test_cold_profile_in_memory_yml(monkeypatch):
     cfg = load_memory_config("config/memory.yml")
     assert cfg.get("enable_cold_archive") is True
     assert cfg.get("session_search_cold_fallback") is True
-    assert cfg.get("enable_session_vector_index") is False
+    assert cfg.get("enable_session_vector_index") is True
 
 
 @pytest.mark.asyncio

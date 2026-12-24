@@ -16,25 +16,21 @@ Chat REPL / API 的 `--tenant` / `tenant_id` 贯穿上述各层，**无需额外
 RAG 向量索引按 **tenant** 隔离。解析顺序（`agents/context_factory.resolve_rag_tenant_id`）：
 
 1. **`RAG_TENANT_ID` 环境变量**（显式覆盖，最高优先级）
-2. **production**：始终使用 `request.tenant_id`
-3. **dev**：
-   - 若 `var/data/rag_offline/indexed_by_md5.json` 中**已有该 tenant 的索引记录**，使用 `request.tenant_id`（与 Web 上传 tenant 对齐）
-   - 否则：若存在旧离线索引且 **`RAG_LEGACY_DEFAULT` 未设为 false**，回退 **`default`**
+2. **request.tenant_id**（dev / production 均对齐记忆租户，未知租户不再回退 `default`）
 
 ### 常见场景
 
 | 场景 | 建议 |
 |------|------|
-| 本地 REPL，`tenant1`，沿用旧离线索引 | 默认即可（自动走 `default`） |
-| 新租户索引，与 memory tenant 严格一致 | `export RAG_LEGACY_DEFAULT=false` 或 `export RAG_TENANT_ID=tenant1` |
-| 生产多租户 | 按租户 re-ingest；不设 `RAG_LEGACY_DEFAULT` |
+| 本地 REPL，按当前 `tenant_id` 检索该租户索引 | 默认即可 |
+| 需要强制指定索引租户 | `export RAG_TENANT_ID=tenant1` |
+| 生产多租户 | 按租户 re-ingest |
 
 ### 重建按租户索引
 
 ```bash
 # 示例：为 tenant1 离线入库（见 knowledge/build_rag_index.py 与 config/rag.yml）
 python knowledge/build_rag_index.py --tenant tenant1 data/test_docs/*.pdf
-export RAG_LEGACY_DEFAULT=false
 python interfaces/cli/chat_repl.py --tenant tenant1 --user user1
 ```
 

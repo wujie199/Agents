@@ -165,7 +165,7 @@ def test_owner_isolation_filter():
     admin = ACL(allow_all_docs=True, cross_user_docs=True)
     assert check_owner({"owner_user_id": "u1"}, own, "u1") is True
     assert check_owner({"owner_user_id": "u2"}, own, "u1") is False
-    assert check_owner({}, own, "u1") is False  # 无归属不再共享
+    assert check_owner({}, own, "u1") is True  # 无归属为本租户共享
     assert check_owner({}, admin, "u1") is True
     assert check_owner({"owner_user_id": "u2"}, admin, "u1") is True
 
@@ -193,4 +193,4 @@ def test_owner_isolation_filter():
         ),
     ]
     out = filter_evidences_by_acl(evs, own, user_id="u1")
-    assert [e.id for e in out] == ["a"]
+    assert [e.id for e in out] == ["a", "c"]

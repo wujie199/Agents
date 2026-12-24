@@ -1,0 +1,36 @@
+name: profile
+component: memory
+kind: scenario
+runner: chat
+version: "2026-12-23"
+description: 画像记忆场景，主责记忆。
+gate:
+  min_pass_rate: 1.0
+  thresholds:
+    pass_rate: { min: 1.0 }
+    profile_hit_rate: { min: 1.0 }
+cases:
+  - id: profile_01
+    title: 记住用户姓名
+    component: memory
+    scenario: profile
+    tags: [scenario, profile]
+    turns:
+      - message: 我叫李明
+      - message: 你知道我的名字吗
+    expect:
+      http_ok: true
+      nonempty: true
+      contains_all: ["李明"]
+  - id: profile_02
+    title: 记住回复语言偏好
+    component: memory
+    scenario: profile
+    tags: [scenario, profile]
+    turns:
+      - message: 以后请用中文简短回答
+      - message: 你记得我希望怎样回复吗
+    expect:
+      http_ok: true
+      nonempty: true
+      contains_any: ["中文", "简短"]

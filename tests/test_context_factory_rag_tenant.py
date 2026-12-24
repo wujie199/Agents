@@ -35,7 +35,7 @@ def test_resolve_rag_tenant_dev_legacy_chroma_fallback(tmp_path, monkeypatch):
     offline.mkdir(parents=True)
     (offline / "marker").write_text("x", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
-    assert resolve_rag_tenant_id(req, profile="dev", data_dir="var/data") == "default"
+    assert resolve_rag_tenant_id(req, profile="dev", data_dir="var/data") == "tenant1"
 
 
 def test_resolve_rag_tenant_prefers_manifest_tenant_over_legacy(tmp_path, monkeypatch):

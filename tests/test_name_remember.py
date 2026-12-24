@@ -69,6 +69,19 @@ async def test_auto_remember_name_called_variant():
 
 
 @pytest.mark.asyncio
+async def test_auto_remember_name_intro_direct_write_without_hitl():
+    ctx = _ctx()
+    cfg = ChatAgentConfig(remember_require_hitl=False)
+    out = await auto_remember_name_intro(
+        ctx, "叫武杰", cfg, intent="profile"
+    )
+    assert out is None
+    ctx.memory.update_prompt_memory.assert_awaited_once()
+    call_kw = ctx.memory.update_prompt_memory.await_args.kwargs
+    assert call_kw.get("require_hitl") is False
+
+
+@pytest.mark.asyncio
 async def test_auto_remember_skips_non_profile_intent():
     ctx = _ctx()
     cfg = ChatAgentConfig()

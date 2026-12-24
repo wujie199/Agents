@@ -14,10 +14,13 @@ try:
 except ImportError:
     BeautifulSoup = None
 
-try:
-    import pandas as pd
-except ImportError:
-    pd = None
+
+def _get_pandas():
+    try:
+        import pandas as pd
+    except ImportError:
+        return None
+    return pd
 
 LOGGER = logging.getLogger(__name__)
 _METRICS: Counter = Counter()
@@ -192,6 +195,7 @@ def _normalize_table_text(text: str) -> str:
 
 
 def _extract_excel_text(source: Union[str, bytes], sheet_name: Optional[str] = None) -> str:
+    pd = _get_pandas()
     if pd is None:
         raise RuntimeError("pandas is required to extract Excel tables")
     if isinstance(source, bytes):
@@ -274,9 +278,12 @@ def extract_table_text(
 
         return s
 
-    if pd is not None and isinstance(table, pd.DataFrame):
-        rows = [list(table.columns)] + table.fillna("").astype(str).values.tolist()
-        return _rows_to_text(rows)
+    module_name = getattr(type(table), "__module__", "") or ""
+    if module_name.startswith("pandas"):
+        pd = _get_pandas()
+        if pd is not None and isinstance(table, pd.DataFrame):
+            rows = [list(table.columns)] + table.fillna("").astype(str).values.tolist()
+            return _rows_to_text(rows)
 
     if isinstance(table, dict):
         if all(isinstance(v, (list, tuple)) for v in table.values()):

@@ -9,9 +9,5 @@ ingest:
 
 retrieval:
   use_mock_rerank_fallback: false
-  enable_router: true
   auto_route: true
   rerank_min_score: 0.35
-
-rewrite:
-  enable_multi_query: false
