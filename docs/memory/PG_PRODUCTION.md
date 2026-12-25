@@ -14,16 +14,16 @@ createdb agents                # 或 RDS 上建库
 ## 2. 配置
 
 ```bash
-# 方式 A：专用生产配置
-export MEMORY_CONFIG=config/memory.production.example.yml
+# 方式 A：生产 profile
+export MEMORY_PROFILE=production
 export PGPASSWORD='...'
 
 # 方式 B：DATABASE_URL（覆盖 pg_host 等）
 export DATABASE_URL='postgresql://agents_app:secret@db-host:5432/agents'
-export MEMORY_CONFIG=config/memory.production.example.yml
+export MEMORY_PROFILE=production
 ```
 
-`config/memory.production.example.yml` 中已设 `archive_backend: postgresql`。  
+`config/memory.yml` 的 `profiles.production` 中已设 `archive_backend: postgresql`。  
 **勿**在仓库提交真实密码。
 
 ## 3. 健康检查

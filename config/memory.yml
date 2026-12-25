@@ -11,6 +11,11 @@ l0:
   l0_context_window_tokens: 128000
   l0_anti_jitter_pct: 0.10
   l0_tool_prune_min_chars: 200
+  l0_tail_preserve_min: 20
+  l0_protect_first_n: 3
+  l0_tool_arg_max_chars: 500
+  l0_anti_jitter_consecutive: 2
+  l0_precheck_pct: 0.85
 
 profiles:
   vector:
@@ -26,3 +31,14 @@ profiles:
     external_profiles_http_url: http://127.0.0.1:8765
     external_profiles_http_timeout: 5
     external_profile_cache_ttl: 60
+  production:
+    l1_store_backend: langgraph
+    store_dir: var/data/memory_prod
+    archive_backend: postgresql
+    pg_user: agents_app
+    pg_pool_size: 20
+    provider: http
+    external_profiles_backend: http
+    external_profiles_http_url: https://crm.example.com/api/v1/profiles
+    cold_archive_encrypt_at_rest: true
+

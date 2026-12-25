@@ -112,7 +112,7 @@ export CHAT_RATE_LIMIT_REDIS_URL=redis://localhost:6379/0
 | `REDIS_URL` / `REDIS_HOST` | **dev/production 均使用 Redis 缓存**（默认 `localhost:6379`；前缀 `CHAT_CACHE_REDIS_PREFIX`，默认 `agents`） |
 | `CHAT_RATE_LIMIT_REDIS_URL` | 限流 Redis（未设时用 `REDIS_URL` 的 db/1，与缓存 db/0 分离） |
 | `USE_MEMORY_GRAPH` | production：`false` 用 Neo4j（默认 false）；`true` 用内存图 |
-| `MEMORY_CONFIG` | 记忆配置路径；**dev 默认 `config/memory.yml`（全开）**；production 未设时自动用 `memory.production.example.yml` |
+| `MEMORY_CONFIG` | 记忆配置路径；**dev 默认 `config/memory.yml`（全开）**；production 未设时自动使用 `memory.yml` 的 `profiles.production` |
 | `MEMORY_ADMIN_API_KEY` | purge/retention 专用 Key（默认同 `CHAT_API_KEY`） |
 | `RAG_TENANT_ID` | RAG 检索 tenant（显式覆盖；未设时对齐 `tenant_id`，未知租户不回退 `default`，见 [TENANT.md](../document/memory/TENANT.md)） |
 | `AGENT_DEBUG` / `MEMORY_RUNTIME_DEBUG` | 开启 Agent / 记忆 NDJSON 调试 trace |

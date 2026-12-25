@@ -103,7 +103,7 @@ def step1_load_config(
         config_dir=config_dir,
         profile=profile,
     )
-    cfg = load_offline_config(config_dir, config_path=resolved)
+    cfg = load_offline_config(config_dir, config_path=resolved, profile=profile)
     log.info(
         "[1/6] config  path=%s  collection=%s  ingest.mode=%s  cleaning=%s  metadata=%s  chunk=%s/%s strategy=%s",
         resolved,

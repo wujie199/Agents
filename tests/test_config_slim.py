@@ -13,14 +13,18 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 CONFIG_DIR = str(REPO_ROOT / "config")
 
 
-def test_chat_production_example_merges_base():
+def test_chat_production_profile_in_single_file():
+    cfg = load_chat_config(CONFIG_DIR, profile="production")
     raw = load_chat_yaml_document(
-        f"{CONFIG_DIR}/chat.production.example.yml",
+        f"{CONFIG_DIR}/chat.yml",
         config_dir=CONFIG_DIR,
     )
     chat = raw.get("chat") or {}
-    assert chat.get("max_history_turns") == 12
-    assert chat.get("rag_min_score") == 0.35
+    production = (chat.get("profiles") or {}).get("production") or {}
+    assert production.get("max_history_turns") == 12
+    assert production.get("rag_min_score") == 0.35
+    assert cfg.max_history_turns == 12
+    assert cfg.rag_min_score == 0.35
 
 
 def test_load_chat_config_dev_profile():
@@ -39,6 +43,8 @@ def test_load_chat_config_dev_profile():
     assert cfg.web_search_prefetch_max_results == 5
     assert cfg.rag_strong_min_score == 0.75
     assert cfg.rag_relevance_require_all_terms is True
+    assert cfg.retrieval_laya_router is True
+    assert cfg.retrieval_llm_router is True
 
 
 def test_load_chat_config_production_profile():

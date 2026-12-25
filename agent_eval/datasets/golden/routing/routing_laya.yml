@@ -1,0 +1,14 @@
+# Laya 第三层：真实加载模型。intent_accuracy 是回退后的最终意图；model_accuracy 才是 Laya 自身。
+version: "2026.12.25-laya"
+
+scenarios:
+  - { id: laya_hard_skill, query: "帮我画条直路", expect_intent: skill, expect_intent_source: hard_rule, expect_laya_invoked: false }
+  - { id: laya_hard_chat, query: "你好", expect_intent: chitchat, expect_intent_source: hard_rule, expect_laya_invoked: false }
+  - { id: laya_confirm_01, query: "还记得吗", expect_intent: recall, expect_laya_invoked: true, expect_laya_accepted: true }
+  - { id: laya_follow_recall, query: "刚才那个呢", expect_intent: recall, expect_laya_invoked: true }
+  - { id: laya_know_faq, query: "尘盒多久清理一次？", expect_intent: knowledge, expect_laya_invoked: true }
+  - { id: laya_know_oral, query: "这机器人老找不到充电座咋整", expect_intent: knowledge, expect_laya_invoked: true }
+  - { id: laya_follow_warranty, query: "那保修呢", expect_intent: knowledge, expect_laya_invoked: true }
+  - { id: laya_mixed_01, query: "上次说的那个品牌怎么样", expect_intent: recall_and_knowledge, expect_laya_invoked: true, expect_laya_accepted: false }
+  - { id: laya_correct, query: "不是问清洁，是问充电", expect_intent: knowledge, expect_laya_invoked: true }
+  - { id: laya_tool_guard, query: "环岛怎么画比较规范", expect_intent: knowledge, expect_laya_invoked: true }

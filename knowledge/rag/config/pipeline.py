@@ -70,9 +70,15 @@ def warn_model_instances(config_dir: str = "config") -> None:
                 env_hint="RAG_EMBEDDING_MODEL_PATH",
             )
         rerank = reg._get_profile_for_role("rerank")
-        if rerank.provider == "local_bge" and rerank.model_path:
+        local_rerank = rerank
+        if rerank.provider != "local_bge":
+            role = reg._roles.get("rerank")
+            fallback_name = (role.fallback_chain or [None])[0] if role else None
+            if fallback_name and fallback_name in reg._profiles:
+                local_rerank = reg._profiles[fallback_name]
+        if local_rerank.provider == "local_bge" and local_rerank.model_path:
             warn_if_unmounted(
-                rerank.model_path,
+                local_rerank.model_path,
                 purpose="RAG rerank",
                 env_hint="RAG_RERANK_MODEL_PATH",
             )
@@ -163,15 +169,17 @@ def detect_rag_profile_for_path(file_path: str | Path) -> str:
 def load_rag_pipeline_config(
     config_path: Optional[str] = None,
     config_dir: str = "config",
+    profile: Optional[str] = None,
 ) -> RagPipelineConfig:
     if config_path is None:
-        config_path = resolve_rag_config_path(config_dir)
+        config_path = resolve_rag_config_path(config_dir, profile)
 
     path = Path(config_path)
-    if not path.exists():
+    base_exists = (Path(config_dir) / "rag.yml").exists()
+    if not path.exists() and not base_exists:
         return RagPipelineConfig()
 
-    raw = load_rag_yaml_document(path, config_dir=config_dir)
+    raw = load_rag_yaml_document(path, config_dir=config_dir, profile=profile)
 
     ingest_raw = raw.get("ingest") or {}
     retrieval_raw = raw.get("retrieval") or {}

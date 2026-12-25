@@ -22,8 +22,8 @@ class TestConfigPortAdapter:
 
     def test_get_nested_value(self):
         adapter = ConfigPortAdapter()
-        model_name = adapter.get("models.instances.dashscope_chat.model_name")
-        assert model_name in ("qwen3.6-flash", "qwen3.6-27b")
+        model_name = adapter.get("models.instances.qwen37_plus.model_name")
+        assert model_name == "Asyqozd1q1tf3"
 
     def test_get_with_default(self):
         adapter = ConfigPortAdapter()

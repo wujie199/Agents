@@ -1,0 +1,36 @@
+# 意图语义召回样例。只用于路由，不进入知识库检索。
+# 每条包含 intent 与用户可能的说法。
+examples:
+  - { intent: knowledge, text: "扫地机器人有什么优点" }
+  - { intent: knowledge, text: "尘盒多久清理一次" }
+  - { intent: knowledge, text: "E1报警怎么处理" }
+  - { intent: knowledge, text: "水箱漏水了咋回事" }
+  - { intent: knowledge, text: "帮我查一下保修政策" }
+  - { intent: knowledge, text: "那保修呢" }
+  - { intent: knowledge, text: "如何用工具拆尘盒" }
+  - { intent: knowledge, text: "环岛怎么画比较规范" }
+  - { intent: recall, text: "还记得吗" }
+  - { intent: recall, text: "你还记得不" }
+  - { intent: recall, text: "刚才说的保修呢" }
+  - { intent: recall, text: "上次提到的清洁方案" }
+  - { intent: recall, text: "刚才那个呢" }
+  - { intent: recall, text: "之前问过你什么问题" }
+  - { intent: recall_and_knowledge, text: "上次说的那个品牌怎么样" }
+  - { intent: recall_and_knowledge, text: "上次说的清洁方案怎么样了" }
+  - { intent: recall_and_knowledge, text: "上次问的尘盒清理周期是多少" }
+  - { intent: recall_and_knowledge, text: "上次画的那个环岛怎么样了" }
+  - { intent: skill, text: "帮我画条直路" }
+  - { intent: skill, text: "CAD画个十字路口" }
+  - { intent: skill, text: "现在能画哪些道路类型" }
+  - { intent: skill, text: "用技能处理这段流程" }
+  - { intent: profile, text: "我叫李明" }
+  - { intent: profile, text: "我在哪个部门" }
+  - { intent: profile, text: "我是谁" }
+  - { intent: chitchat, text: "你好" }
+  - { intent: chitchat, text: "谢谢你" }
+  - { intent: chitchat, text: "你是谁" }
+  - { intent: chitchat, text: "你能做什么" }
+  - { intent: clarify, text: "帮我查一下" }
+  - { intent: clarify, text: "帮我搜一下" }
+  - { intent: clarify, text: "咋整" }
+  - { intent: clarify, text: "就这个" }

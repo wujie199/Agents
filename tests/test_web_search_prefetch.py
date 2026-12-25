@@ -105,7 +105,7 @@ def test_should_prefetch_web_search_respects_never():
 
 
 @pytest.mark.asyncio
-async def test_on_weak_triggers_web_when_topic_mismatch():
+async def test_on_weak_keeps_retrieved_evidence_for_model():
     ctx = _ctx()
     cfg = ChatAgentConfig(
         enable_rag=True,
@@ -119,7 +119,8 @@ async def test_on_weak_triggers_web_when_topic_mismatch():
         retrieval_orchestration=True,
         knowledge_session_search=False,
         session_search_prefetch=False,
-        refuse_hallucination_on_rag_miss=False,
+        refuse_hallucination_on_rag_miss=True,
+        evidence_strict_grounding=True,
     )
     plan = RetrievalPlan(
         intent="knowledge",
@@ -132,13 +133,56 @@ async def test_on_weak_triggers_web_when_topic_mismatch():
         evidences=[
             Evidence(
                 id="r1",
-                content="秀山工业园区是实施工业强县战略的载体。",
+                content="本次讨论了自动生成设计说明的设计方案，并整理了会议纪要。",
                 source_type=SourceType.VECTOR,
-                score=0.93,
+                score=1.0,
             )
         ],
         empty=False,
     )
+    *ctx_patches, web_mock = _patches(plan, rag_bundle)
+    with ctx_patches[0], ctx_patches[1], ctx_patches[2], ctx_patches[3], ctx_patches[4], ctx_patches[5], ctx_patches[6], ctx_patches[7]:
+        messages, ev_count, _rag_empty, _hash, evidences, memory_summary = (
+            await build_turn_messages(
+                ctx, "自动生成设计说明会议纪要都涉及到了哪些内容", cfg, enable_rag=True
+            )
+        )
+
+    assert web_mock.await_count == 0
+    joined = "\n".join(m.get("content", "") for m in messages)
+    assert "自动生成设计说明的设计方案" in joined
+    assert "只根据检索片段" in joined
+    assert "当前知识库中未找到相关资料" not in joined
+    assert memory_summary.get("rag_grade") == "strong"
+    assert memory_summary.get("web_hit") is False
+    assert ctx.extra.get("web_trigger_reason") == "rag_strong"
+    assert not any(e.get("source") == "web" for e in evidences)
+    assert ev_count == 1
+
+
+@pytest.mark.asyncio
+async def test_on_weak_triggers_web_when_rag_empty():
+    ctx = _ctx()
+    cfg = ChatAgentConfig(
+        enable_rag=True,
+        enable_web_search=True,
+        prefetch_web_search=True,
+        web_search_policy="on_weak",
+        knowledge_direct_llm=True,
+        enable_memory_tools=True,
+        retrieval_orchestration=True,
+        knowledge_session_search=False,
+        session_search_prefetch=False,
+        refuse_hallucination_on_rag_miss=True,
+    )
+    plan = RetrievalPlan(
+        intent="knowledge",
+        run_session_search=False,
+        run_rag=True,
+        run_skill=False,
+        run_l4=False,
+    )
+    rag_bundle = EvidenceBundle(evidences=[], empty=True)
     web_payload = {
         "ok": True,
         "query": "秀山县有什么特产",
@@ -152,7 +196,7 @@ async def test_on_weak_triggers_web_when_topic_mismatch():
     }
     *ctx_patches, web_mock = _patches(plan, rag_bundle, web_payload)
     with ctx_patches[0], ctx_patches[1], ctx_patches[2], ctx_patches[3], ctx_patches[4], ctx_patches[5], ctx_patches[6], ctx_patches[7]:
-        messages, ev_count, _rag_empty, _hash, evidences, memory_summary = (
+        messages, _ev_count, _rag_empty, _hash, evidences, memory_summary = (
             await build_turn_messages(
                 ctx, "秀山县有什么特产", cfg, enable_rag=True
             )
@@ -162,11 +206,11 @@ async def test_on_weak_triggers_web_when_topic_mismatch():
     joined = "\n".join(m.get("content", "") for m in messages)
     assert "【联网检索】" in joined
     assert "秀山黑猪" in joined
+    assert "当前知识库中未找到相关资料" in joined
     assert memory_summary.get("rag_grade") == "miss"
     assert memory_summary.get("web_hit") is True
     assert ctx.extra.get("web_trigger_reason") == "grade_miss"
     assert any(e.get("source") == "web" for e in evidences)
-    assert ev_count == 1
 
 
 @pytest.mark.asyncio

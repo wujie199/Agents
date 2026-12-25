@@ -1,0 +1,17 @@
+# LLM 第四层：关闭 Laya，真实调用 router_llm。
+# 歧义句要求最终意图仍正确；model_accuracy 单独统计大模型原始标签。
+version: "2026.12.25-llm"
+
+scenarios:
+  - { id: llm_hard_skill, query: "帮我画条直路", expect_intent: skill, expect_intent_source: hard_rule, expect_llm_invoked: false }
+  - { id: llm_hard_chat, query: "你好", expect_intent: chitchat, expect_intent_source: hard_rule, expect_llm_invoked: false }
+  - { id: llm_clear_know, query: "扫地机器人激光导航有什么优点", expect_intent: knowledge, expect_llm_invoked: false }
+  - { id: llm_clear_faq, query: "首次使用扫地机器人需要做什么？", expect_intent: knowledge, expect_llm_invoked: false }
+  - { id: llm_meta, query: "之前问过什么", expect_intent: recall, expect_intent_source: hard_rule, expect_llm_invoked: false }
+
+  - { id: llm_ambig_01, query: "还记得吗", expect_ambiguous: true, expect_intent: recall, expect_llm_invoked: true, expect_guardrail: true }
+  - { id: llm_follow_recall, query: "刚才那个呢", expect_ambiguous: true, expect_intent: recall, expect_llm_invoked: true, expect_guardrail: true }
+  - { id: llm_follow_warranty, query: "那保修呢", expect_ambiguous: true, expect_intent: knowledge, expect_llm_invoked: true, expect_guardrail: true }
+  - { id: llm_know_short, query: "尘盒多久清理一次？", expect_ambiguous: true, expect_intent: knowledge, expect_llm_invoked: true, expect_guardrail: true }
+  - { id: llm_mixed_01, query: "上次那个牌子到底好不好使", expect_ambiguous: true, expect_intent: recall_and_knowledge, expect_llm_invoked: true, expect_guardrail: true }
+  - { id: llm_oral_recall, query: "你还记得不", expect_ambiguous: true, expect_intent: recall, expect_llm_invoked: true, expect_guardrail: true }

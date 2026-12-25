@@ -34,3 +34,15 @@ cases:
       nonempty: true
       rag_empty: true
       contains_any: ["什么", "具体", "哪", "补充", "说明", "想查", "告诉我"]
+  - id: edge_03
+    title: 口语化空泛提问应先澄清
+    component: routing
+    scenario: clarify
+    tags: [scenario, clarify, colloquial]
+    turns:
+      - message: 咋整
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: true
+      contains_any: ["什么", "具体", "哪", "补充", "说明", "想查", "告诉我", "怎么"]

@@ -56,6 +56,9 @@ def test_skills_profile_auto_extract(monkeypatch):
         "画一段直线道路平面图",
         "绘制环岛 CAD",
         "用 draw_road 画弯道",
+        "帮我画条直路",
+        "能画啥路啊",
+        "来个路口平面图",
     ],
 )
 def test_skill_query_patterns(query):

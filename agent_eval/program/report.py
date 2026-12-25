@@ -138,6 +138,9 @@ def _routing_line(row: dict[str, Any]) -> str:
     if not intent:
         return ""
     bits = [f"intent=`{intent}`"]
+    source = str(plan.get("intent_source") or checks.get("intent_source") or "").strip()
+    if source:
+        bits.append(f"source=`{source}`")
     run_rag = plan["run_rag"] if "run_rag" in plan else checks.get("run_rag")
     if run_rag is True:
         bits.append("RAG=是")
@@ -146,6 +149,11 @@ def _routing_line(row: dict[str, Any]) -> str:
     strategy = plan.get("recall_strategy") or checks.get("recall_strategy")
     if strategy:
         bits.append(f"recall=`{strategy}`")
+    model_intent = str(checks.get("model_intent") or "").strip()
+    if model_intent:
+        conf = checks.get("model_confidence")
+        conf_text = f"{float(conf):.2f}" if isinstance(conf, (int, float)) else ""
+        bits.append(f"model=`{model_intent}`" + (f"@{conf_text}" if conf_text else ""))
     if row.get("rag_grade"):
         bits.append(f"grade=`{row.get('rag_grade')}`")
     return " · ".join(bits)

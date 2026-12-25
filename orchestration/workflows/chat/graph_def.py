@@ -330,8 +330,17 @@ def build_chat_langgraph_workflow(
             intent = str(_agent_ctx.extra.get("retrieval_intent") or "")
             rag_hit = bool(_agent_ctx.extra.get("rag_evidence_hit"))
             force_direct = bool(_agent_ctx.extra.get("force_direct_llm"))
+        task_kind = "simple"
+        if _agent_ctx is not None and isinstance(
+            getattr(_agent_ctx, "extra", None), dict
+        ):
+            task_kind = str(_agent_ctx.extra.get("task_kind") or "simple")
         use_direct = should_use_direct_llm_for_intent(
-            intent, cfg, rag_evidence_hit=rag_hit, force_direct=force_direct
+            intent,
+            cfg,
+            rag_evidence_hit=rag_hit,
+            force_direct=force_direct,
+            task_kind=task_kind,
         )
         if _agent_ctx is not None and isinstance(getattr(_agent_ctx, "extra", None), dict):
             _agent_ctx.extra["_agent_path"] = "direct_llm" if use_direct else "react"

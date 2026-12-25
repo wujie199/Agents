@@ -1,6 +1,7 @@
 """本地 BAAI/bge-reranker-base 重排（sentence-transformers CrossEncoder）。"""
 
 from pathlib import Path
+from threading import Lock
 from typing import Any, Dict, List, Optional
 
 from knowledge.model_mount import (
@@ -59,6 +60,7 @@ class LocalBgeReranker:
             max_length=max_length,
             **kwargs,
         )
+        self._infer_lock = Lock()
 
     @property
     def model_dir(self) -> str:
@@ -73,7 +75,8 @@ class LocalBgeReranker:
         if not documents:
             return []
         pairs = [[query, doc or ""] for doc in documents]
-        scores = self._model.predict(pairs)
+        with self._infer_lock:
+            scores = self._model.predict(pairs)
         ranked = sorted(
             enumerate(float(s) for s in scores),
             key=lambda x: x[1],
@@ -90,7 +93,8 @@ class LocalBgeReranker:
         if not documents:
             return []
         pairs = [[query, doc or ""] for doc in documents]
-        return [float(s) for s in self._model.predict(pairs)]
+        with self._infer_lock:
+            return [float(s) for s in self._model.predict(pairs)]
 
 
 def print_rerank_report(

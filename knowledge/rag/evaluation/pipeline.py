@@ -198,16 +198,36 @@ async def run_pipeline(
     eval_cfg: EvalStackConfig,
     profile: str,
     data_dir: str,
+    concurrency: int = 1,
 ) -> list[PipelineRow]:
-    rows: list[PipelineRow] = []
-    for sample in samples:
-        row = await run_pipeline_sample(
-            ctx,
-            sample,
-            mode=mode,
-            eval_cfg=eval_cfg,
-            profile=profile,
-            data_dir=data_dir,
-        )
-        rows.append(row)
-    return rows
+    import asyncio
+
+    workers = max(1, int(concurrency or 1))
+    if workers == 1 or len(samples) <= 1:
+        rows: list[PipelineRow] = []
+        for sample in samples:
+            row = await run_pipeline_sample(
+                ctx,
+                sample,
+                mode=mode,
+                eval_cfg=eval_cfg,
+                profile=profile,
+                data_dir=data_dir,
+            )
+            rows.append(row)
+        return rows
+
+    semaphore = asyncio.Semaphore(workers)
+
+    async def _run_one(sample: EvalSample) -> PipelineRow:
+        async with semaphore:
+            return await run_pipeline_sample(
+                ctx,
+                sample,
+                mode=mode,
+                eval_cfg=eval_cfg,
+                profile=profile,
+                data_dir=data_dir,
+            )
+
+    return list(await asyncio.gather(*[_run_one(sample) for sample in samples]))

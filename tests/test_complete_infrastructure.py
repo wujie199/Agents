@@ -15,25 +15,26 @@ class TestModelRegistry:
     def test_load_config(self):
         registry = ModelRegistry()
         assert registry is not None
+        assert str(registry._config_path).replace("\\", "/").endswith("models.yml")
         if sys.platform.startswith("win"):
-            assert "models.windows.yml" in str(registry._config_path).replace("\\", "/")
             assert "/Volumes/wj" not in (registry._profiles["embedding_bge"].model_path or "")
 
-    def test_main_llm_cloud_fallback_when_no_local(self, tmp_path, monkeypatch):
+    def test_main_llm_cloud_only(self, tmp_path, monkeypatch):
         monkeypatch.setenv("LOCAL_LLM_ROOT", str(tmp_path / "none"))
         monkeypatch.setenv("LOCAL_LLM_BASE_URL", "http://127.0.0.1:59999/v1")
         registry = ModelRegistry()
         role = registry._roles.get("main_llm")
         assert role is not None
+        assert role.profile == "qwen37_plus"
+        assert role.fallback_chain == ["qwen36_plus"]
+        assert registry._profiles["qwen37_plus"].model_name == "Asyqozd1q1tf3"
+        router = registry._roles.get("router_llm")
+        assert router.profile == "qwen36_flash"
+        assert "qwen36_flash" in registry._profiles
         if sys.platform.startswith("win"):
-            assert role.profile == "dashscope_chat"
-            assert role.fallback_chain == []
             assert "/Volumes/wj" not in (registry._profiles["embedding_bge"].model_path or "")
-        else:
-            assert role.profile == "dashscope_chat"
-            assert registry._profiles["dashscope_chat"].model_name == "Atmropfyz6hxe"
 
-    def test_main_llm_local_hf_when_weights_present(self, tmp_path, monkeypatch):
+    def test_router_stays_cloud_when_local_weights_present(self, tmp_path, monkeypatch):
         root = tmp_path / "llm"
         model = root / "Qwen3-0.6B"
         model.mkdir(parents=True)
@@ -42,16 +43,13 @@ class TestModelRegistry:
         monkeypatch.setenv("LOCAL_LLM_ROOT", str(root))
         registry = ModelRegistry()
         role = registry._roles.get("main_llm")
-        if sys.platform.startswith("win"):
-            assert role.profile == "dashscope_chat"
-            router = registry._roles.get("router_llm")
-            assert router.profile == "dashscope_chat"
-            assert "/Volumes/wj" not in (registry._profiles["embedding_bge"].model_path or "")
-        else:
-            assert role.profile == "dashscope_chat"
-            router = registry._roles.get("router_llm")
-            assert router.profile == "local_hf_chat"
-            assert "dashscope_chat" in (router.fallback_chain or [])
+        assert role.profile == "qwen37_plus"
+        router = registry._roles.get("router_llm")
+        assert router.profile == "qwen36_flash"
+        summarizer = registry._roles.get("memory_summarizer_llm")
+        assert summarizer.profile == "qwen36_flash"
+        assert "local_hf_chat" not in registry._profiles
+        assert "ollama_chat" not in registry._profiles
 
     def test_get_model_info(self):
         registry = ModelRegistry()

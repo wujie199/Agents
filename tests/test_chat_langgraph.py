@@ -123,6 +123,8 @@ async def test_compress_node_sets_l0_applied(monkeypatch):
             context_window_tokens=800,
             compress_target_ratio=0.2,
             anti_jitter_pct=0.01,
+            tail_preserve=4,
+            protect_first_n=2,
             enabled=True,
         )
     )
@@ -171,6 +173,8 @@ async def test_langgraph_workflow_l0_compress_integration(monkeypatch):
             context_window_tokens=800,
             compress_target_ratio=0.2,
             anti_jitter_pct=0.01,
+            tail_preserve=4,
+            protect_first_n=2,
             enabled=True,
         )
     )

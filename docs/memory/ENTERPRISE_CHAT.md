@@ -17,8 +17,8 @@ REPL 额外命令：`/refresh-profile`（L4 缓存刷新）、`/debug-memory`（
 ## 1. 生产配置
 
 ```bash
-export MEMORY_CONFIG=config/memory.production.example.yml
-# 或仅 --profile production（自动指向 memory.production.example.yml）
+export MEMORY_PROFILE=production
+# 或仅 --profile production（自动使用 config/memory.yml 的 profiles.production）
 export DATABASE_URL='postgresql://agents_app:secret@localhost:5432/agents'  # 可选
 export REDIS_URL=redis://localhost:6379/0   # 可选，默认 localhost:6379；dev/production 均走 Redis 缓存
 export CHAT_API_KEY=your-secret
@@ -30,7 +30,7 @@ python -m interfaces.api.chat_server --profile production --port 8080
 Chat Agent 配置（可选）：
 
 ```bash
-# 复制 chat.production.example.yml 并调整
+# 生产 Chat 增量已写在 config/chat.yml 的 profiles.production
 ```
 
 ## 2. Path B 记忆工具（Chat Agent）
@@ -194,12 +194,13 @@ CLI：`python memory/query_memory.py archive-health`、`checkpoint-health`
 
 ## 7. 检索路由（L0）与 LLM guardrail
 
-- **规则版本**：`ROUTING_RULES_VERSION`（当前 `2026.07.06-p0`），写入 `RetrievalPlan.rules_version` 与 turn 审计。
-- **意图来源**：`intent_source` = `hard_rule` | `regex` | `llm:0.xx` | `regex:llm_rejected:0.xx`。
-- **硬规则 fast path**（LLM 不可覆盖）：skill / profile（含姓名自述）/ 寒暄。
-- **细策略**：`recall_strategy` = `meta_recent` | `semantic` | `browse` | `none`（由正则决定，LLM 不输出 strategy）。
-- **LLM 路由**（`retrieval_llm_router: true`）：仅 **歧义 query** 调用；`validate_llm_intent` guardrail 拒绝违背硬规则的 LLM 标签。
-- **Golden**：`agent_eval/datasets/golden/routing/routing_golden.yml`（≥50 条）+ `tests/test_routing_golden.py` CI。
+- **规则版本**：`ROUTING_RULES_VERSION`（当前 `2026.12.25-compact`），写入 `RetrievalPlan.rules_version` 与 turn 审计。
+- **意图来源**：`intent_source` = `hard_rule` | `regex` | `laya:0.xx` | `regex:laya_rejected:0.xx` | `llm:0.xx` | `regex:llm_rejected:0.xx`。
+- **硬规则 fast path**（Laya / LLM 不可覆盖）：skill / profile（含姓名自述）/ 寒暄。
+- **细策略**：`recall_strategy` = `meta_recent` | `semantic` | `browse` | `none`（由正则决定，Laya / LLM 不输出 strategy）。
+- **Laya 路由**（`retrieval_laya_router: true`）：硬规则未命中后调用本地 Laya；可确认正则，仅歧义句允许改判，低置信或 guardrail 拒绝时回退正则。
+- **LLM 路由**（`retrieval_llm_router: true`）：Laya 未采纳且问句歧义时调用 `router_llm`；`validate_llm_intent` guardrail 拒绝违背硬规则的 LLM 标签。
+- **Golden**：规则层 `routing_golden.yml` 已压缩同义改写，保留边界问法和真实追问；Laya / LLM 分别见 `routing_laya.yml`、`routing_llm.yml`。组件评测 `components/routing` 仍只跑硬规则 + 正则。规则层 100% 只表示回归通过；Laya / LLM 另报 `model_accuracy`，表示模型自身标签准确率。
 
 ## 8. 定时任务
 

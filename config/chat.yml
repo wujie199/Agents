@@ -1,4 +1,4 @@
-# 对话 Agent — 仅写与 chat_config.py 默认不同的项；模型见 models.yml
+# 对话 Agent — 一类一文件；production 增量见 profiles.production；模型见 models.yml
 chat:
   max_history_turns: 6
   max_evidence_chars: 4000
@@ -15,6 +15,18 @@ chat:
   web_search_prefetch_max_results: 5
   # 主路径生成层固定直连（knowledge/recall/寒暄）；仅 skill/profile 行动层走 ReAct
   knowledge_direct_llm: true
+  # 确定性匹配之后，先用意图样例向量库召回相近意图
+  retrieval_intent_recall: true
+  retrieval_intent_examples_path: config/intent_examples.yml
+  retrieval_intent_recall_top_k: 5
+  retrieval_intent_recall_min_score: 0.45
+  # 语义召回之后，用本地 Laya 再做一层意图路由；低置信或 guardrail 拒绝时回退正则
+  retrieval_laya_router: true
+  retrieval_laya_model_path: D:/AI_coding/ocr/laya/multilingual
+  retrieval_laya_confidence_min: 0.6
+  # Laya 未采纳且问句歧义时，再用 router_llm 做最后一层意图路由
+  retrieval_llm_router: true
+  retrieval_router_confidence_min: 0.6
   rag_strong_min_score: 0.75
   rag_relevance_require_all_terms: true
   profiles:

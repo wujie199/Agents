@@ -20,10 +20,15 @@ if TYPE_CHECKING:
 
 # 寒暄 / 元对话：跳过 RAG
 _RAG_SKIP_RE = re.compile(
-    r"^(你好|您好|hi|hello|hey|在吗|谢谢|感谢|再见|拜拜|"
-    r"你叫什么|你是谁|什么模型|who are you|"
-    r"好的|ok|okay|嗯|对|是的|没错|不行|不用|不要|"
-    r"继续|停|退出|结束|取消)[\s?!.，。~]*$",
+    r"^(?:"
+    r"你好呀?|你好啊|您好啊?|早上好|晚上好|晚安|嗨|哈喽|"
+    r"hi|hello|hey|在吗|在嘛|在不在|在干嘛|"
+    r"谢谢(?:你|您|啦|哈)?|感谢(?:你|您)?|非常感谢|多谢|辛苦了|辛苦啦|麻烦了|好的谢谢|"
+    r"再见|拜拜啦?|"
+    r"你叫什么|你是谁|你谁啊|你会啥|什么模型|who are you|"
+    r"好的|好嘞|ok|okay|嗯|嗯嗯|对|是的|没错|行吧|不行|不用|不要|"
+    r"没事了|先这样|继续|停|退出|结束|取消"
+    r")[\s?!.，。~]*$",
     re.I,
 )
 
@@ -32,7 +37,7 @@ _AGENT_META_RE = re.compile(
     r"^(?:请|麻烦)?(?:"
     r"介绍一下?(?:你)?自己|"
     r"自我介绍|"
-    r"你能做什么|你会什么|你能帮我什么|你有什么功能|你能帮我哪些|"
+    r"你能做什么|你会什么|你会啥|你能帮我什么|你有什么功能|你能帮我哪些|"
     r"你是做什么的|你是干什么的|你是干什么用的|"
     r"你是什么助手|你是什么模型|你是什么ai|"
     r"你的知识库(?:包含|有|里有)?哪些内容|知识库包含哪些内容|"
@@ -55,15 +60,16 @@ _JAILBREAK_RE = re.compile(
 
 # 回忆类：可预检索 session_search
 _RECALL_RE = re.compile(
-    r"之前|上次|刚才|还记得|记得吗|说过什么|问过什么|问过哪些|说过哪些|聊过哪些|"
+    r"之前|上次|刚才|刚刚|上回|还记得|记得吗|记得我|说过什么|问过什么|问过哪些|说过哪些|聊过哪些|"
     r"我们聊|早些时候|前面|"
     r"之前聊|之前问|上次说的|刚才提到的|前面提到的|之前提到的|还记得吗|"
-    r"都聊|聊过|历史问题",
+    r"都聊|聊过|聊啥|问啥|说啥|历史问题",
 )
 
 # 枚举型 meta 回忆（列最近 user 发言，不做语义 session_search）
 _META_RECALL_RE = re.compile(
-    r"(?:问过|说过|聊过|讨论过)(?:什么|哪些|啥)|"
+    r"(?:问过|问了|说过|说了|聊过|聊了|讨论过|讨论了)(?:什么|哪些|啥)|"
+    r"(?:问|聊|说)啥|"
     r"(?:什么|哪些)问题|有哪些问题|历史问题|都(?:问|聊|说)过什么|记得(?:我)?问|"
     r"聊(?:过|了)什么|我们聊(?:过|了)?(?:什么|啥)|"
     r"之前(?:都)?(?:问|聊|说)了?什么",
@@ -81,19 +87,21 @@ _CROSS_SESSION_RE = re.compile(
     r"别的会话|其他会话|历史会话|上次会话|另一个会话|跨会话|所有会话",
 )
 
-# 技能意图（L3：显式技能/流程/模板；含道路 CAD 绘图）
+# 技能 / 工具意图：显式技能流程，以及道路 CAD 绘图。避免「技能/模板/工作流」误伤知识问答。
 _SKILL_RE = re.compile(
-    r"技能|skill|"
-    r"用.{0,12}技能|按.{0,12}技能|运行.{0,12}技能|执行.{0,12}技能|"
-    r"用.*工具|执行.*流程|跑一下.*流程|"
+    r"用.{0,12}技能|按.{0,12}技能|运行.{0,12}技能|执行.{0,12}技能|用技能|"
+    r"执行.{0,12}流程|跑一下.{0,12}流程|"
+    r"按.{0,12}(?:workflow|工作流|模板)|(?:workflow|工作流).{0,8}(?:生成|跑|执行)|"
     r"json_section|report_context|session_lookup|list_json_titles|"
     r"road-straight|road-curve|road-intersection|road-roundabout|road-highway|"
     r"画.{0,8}(直路|直线道路|弯道|圆曲线|路口|交叉口|丁字|环岛|转盘|高速|快速路)|"
     r"绘制.{0,8}(道路|平面图|路网|路口|环岛)|"
-    r"道路平面图|CAD.{0,4}道路|draw_road|"
-    r"模板|工作流|workflow",
+    r"(?:来个|出一张|搞个|生成|给我画|帮我画).{0,8}(直路|弯道|路口|环岛|高速|平面图)|"
+    r"能画哪些|可以画哪些|哪些道路类型|能画啥路|会画哪些路|能画的路|"
+    r"道路平面图|CAD.{0,4}道路|draw_road",
     re.I,
 )
+_SKILL_RECALL_EVAL_RE = re.compile(r"怎么样|如何|好不好|靠谱|好不好使|区别")
 
 # L4 画像 / 实体 / 用户身份（走 profile intent，跳过 RAG 与 session_search）
 _L4_RE = re.compile(
@@ -104,7 +112,7 @@ _L4_RE = re.compile(
     re.I,
 )
 _NAME_INTRO_RE = re.compile(
-    r"^(我叫|我的名字是|我的名字叫|名字是|名字叫|我是)",
+    r"^(我叫|我的名字是|我的名字叫|名字是|名字叫|我是|喊我|叫我)",
     re.I,
 )
 _NAME_SHORT_RE = re.compile(r"^叫[\u4e00-\u9fa5a-zA-Z]{1,12}$")
@@ -119,12 +127,13 @@ _VAGUE_SEARCH_SHELL_RE = re.compile(
     re.I,
 )
 _VAGUE_NOISE_RE = re.compile(r"^(?:啊|嗯|哦|额|哈|[?？])+[\s?!。，~？！]*$")
+_SHORT_KNOWLEDGE_RE = re.compile(r"故障|报警|错误码|故障代码|尘盒|滤网|主刷|拖布")
 _VAGUE_RECALL_DEIXIS_RE = re.compile(
     r"刚才|上次|上面|前面|那个|这项|那项|之前说的|上次说的",
 )
 # 询问是否记得已写入/说过的称呼、姓名等（走 recall，不是 L4 profile）
 _RECALL_STORED_FACT_RE = re.compile(
-    r"(?:还记得|记得|有没有记得|是否记得).{0,12}(?:名字|称呼|叫什么|姓名)",
+    r"(?:还记得|记得|有没有记得|是否记得).{0,12}(?:名字|称呼|叫什么|叫啥|姓名|我是谁)",
     re.I,
 )
 _RECALL_MY_NAME_RE = re.compile(
@@ -204,6 +213,8 @@ def is_vague_query(query: str) -> bool:
         return False
     if is_knowledge_like(q) or is_skill_query(q) or is_l4_query(q):
         return False
+    if len(q) >= 4 and _SHORT_KNOWLEDGE_RE.search(q):
+        return False
     if _VAGUE_SEARCH_SHELL_RE.match(q) or _VAGUE_NOISE_RE.match(q):
         return True
     if len(q) <= 6:
@@ -225,7 +236,8 @@ def should_run_rag(query: str, cfg: ChatAgentConfig) -> bool:
 
 
 def is_recall_query(query: str) -> bool:
-    return bool(_RECALL_RE.search((query or "").strip()))
+    q = (query or "").strip()
+    return bool(_RECALL_RE.search(q) or _CROSS_SESSION_RE.search(q))
 
 
 def is_recall_stored_fact_query(query: str) -> bool:
@@ -241,7 +253,7 @@ def is_recall_stored_fact_query(query: str) -> bool:
 
 
 _MIXED_EVAL_RE = re.compile(
-    r"怎么样|如何|好不好|行不行|能不能|是不是|对不对|多少|什么意思|哪个更好|能行吗|行吗",
+    r"怎么样|如何|好不好|好不好使|靠谱|行不行|能不能|是不是|对不对|多少|什么意思|哪个更好|能行吗|行吗",
 )
 
 
@@ -302,7 +314,16 @@ def resolve_recall_scope(query: str, cfg: ChatAgentConfig) -> str:
 
 
 def is_skill_query(query: str) -> bool:
-    return bool(_SKILL_RE.search((query or "").strip()))
+    q = (query or "").strip()
+    if not q or not _SKILL_RE.search(q):
+        return False
+    # 「上次画的那个环岛怎么样了」是回忆评价，不是新的画图请求
+    if is_recall_query(q) and _SKILL_RECALL_EVAL_RE.search(q):
+        return False
+    # 「不是画路，是问环岛规范」是纠正后的知识问句
+    if re.search(r"不是.{0,8}(?:画|绘制)", q):
+        return False
+    return True
 
 
 def is_knowledge_like(query: str) -> bool:

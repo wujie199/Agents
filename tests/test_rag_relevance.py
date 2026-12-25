@@ -19,7 +19,7 @@ def test_extract_query_content_terms_specialty():
     assert "什么" not in terms
 
 
-def test_assess_rag_grade_topic_mismatch_is_miss():
+def test_assess_rag_grade_retrieved_evidence_is_strong_even_if_terms_differ():
     cfg = ChatAgentConfig(rag_strong_min_score=0.7, rag_relevance_require_all_terms=True)
     bundle = EvidenceBundle(
         evidences=[
@@ -33,13 +33,13 @@ def test_assess_rag_grade_topic_mismatch_is_miss():
         empty=False,
     )
     result = assess_rag_grade("秀山县有什么特产", bundle, cfg)
-    assert result.grade == "miss"
+    assert result.grade == "strong"
+    assert result.reason == "retrieved"
     assert "特产" in result.missing_terms
-    assert "topic_mismatch" in result.reason
     assert result.matched_terms == ()
 
 
-def test_assess_rag_grade_strong_when_topic_and_score_ok():
+def test_assess_rag_grade_strong_when_evidence_retrieved():
     cfg = ChatAgentConfig(rag_strong_min_score=0.7, rag_relevance_require_all_terms=True)
     bundle = EvidenceBundle(
         evidences=[
@@ -55,6 +55,24 @@ def test_assess_rag_grade_strong_when_topic_and_score_ok():
     result = assess_rag_grade("秀山县有什么特产", bundle, cfg)
     assert result.grade == "strong"
     assert not result.missing_terms
+
+
+def test_assess_rag_grade_long_chinese_query_keeps_retrieved_minutes():
+    cfg = ChatAgentConfig()
+    bundle = EvidenceBundle(
+        evidences=[
+            Evidence(
+                id="1",
+                content="本次讨论了自动生成设计说明的设计方案，并整理了会议纪要。",
+                source_type=SourceType.VECTOR,
+                score=1.0,
+            )
+        ],
+        empty=False,
+    )
+    result = assess_rag_grade("自动生成设计说明会议纪要都涉及到了哪些内容", bundle, cfg)
+    assert result.grade == "strong"
+    assert result.evidence_count == 1
 
 
 def test_assess_rag_grade_miss_empty():

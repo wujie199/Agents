@@ -6,6 +6,10 @@ from agent_eval.program.catalog import list_catalog, resolve_suite_ids
 from agent_eval.program.runner import run_selected_suites
 from interfaces.web.eval_app import (
     case_table,
+    full_case_table,
+    list_selected_points,
+    merge_points_with_results,
+    render_case_details,
     render_metrics,
     render_verdict,
     routing_table,
@@ -24,7 +28,10 @@ def test_catalog_lists_release_components_and_scenarios():
         "components/tools",
         "components/safety",
     ]
+    assert "components/routing_laya" in component_ids
+    assert "components/routing_llm" in component_ids
     assert "scenarios/knowledge_qa" in scenario_ids
+    assert "scenarios/followup" in scenario_ids
     assert "scenarios/regression" in scenario_ids
     assert all(item.label for item in catalog["components"] + catalog["scenarios"])
 
@@ -196,4 +203,97 @@ def test_routing_table_shows_each_question():
     assert rows[1][3] == "knowledge"
     assert rows[1][5] == "是"
     assert "strong" in rows[1][9]
+    assert rows[0][11] == "—"
     assert "recall" in case_table(payload)[0][8]
+
+
+def test_list_selected_points_expands_routing_and_chat_cases():
+    routing_points = list_selected_points(["components/routing"])
+    routing_ids = [item["id"] for item in routing_points]
+    assert "meta_01" in routing_ids
+    assert "clarify_extra_01" in routing_ids
+    assert "routing_component_job" not in routing_ids
+    meta = next(item for item in routing_points if item["id"] == "meta_01")
+    assert meta["query"] == "之前问过你什么问题"
+
+    chat_points = list_selected_points(["scenarios/chitchat"])
+    assert [item["id"] for item in chat_points] == ["chat_01", "chat_02", "chat_03"]
+    assert chat_points[0]["query"] == "你好"
+    assert "tool_01" in routing_ids
+    assert "oral_know_01" in routing_ids
+    assert "follow_warranty" in routing_ids
+    follow_points = list_selected_points(["scenarios/followup"])
+    assert [item["id"] for item in follow_points] == ["follow_01", "follow_02", "follow_03", "follow_04"]
+    laya_points = list_selected_points(["components/routing_laya"])
+    llm_points = list_selected_points(["components/routing_llm"])
+    assert "laya_confirm_01" in [item["id"] for item in laya_points]
+    assert "llm_ambig_01" in [item["id"] for item in llm_points]
+    assert "clarify_extra_01" not in [item["id"] for item in laya_points]
+    assert "clarify_extra_01" not in [item["id"] for item in llm_points]
+
+
+def test_merge_points_tracks_pending_and_finished_status():
+    points = list_selected_points(["scenarios/chitchat"])
+    pending = merge_points_with_results(points, [], None, running=True, current_case_id="chat_01")
+    assert pending[0]["status"] == "进行中"
+    assert pending[1]["status"] == "待跑"
+    assert pending[2]["status"] == "待跑"
+
+    finished = merge_points_with_results(
+        points,
+        [
+            {"id": "chat_01", "passed": True, "suite": "chitchat"},
+            {"id": "chat_02", "passed": False, "suite": "chitchat", "reasons": ["走了知识库"]},
+        ],
+        {"dry_run": False, "cases": []},
+        finished=True,
+    )
+    assert [item["status"] for item in finished] == ["通过", "失败", "未执行"]
+
+
+def test_full_results_keep_all_points_and_full_answer():
+    points = [
+        {
+            "suite": "chitchat",
+            "id": "chat_01",
+            "title": "寒暄不走知识库作答",
+            "query": "你好",
+            "expect": {"rag_empty": True},
+        },
+        {
+            "suite": "chitchat",
+            "id": "chat_02",
+            "title": "感谢不应检索知识库",
+            "query": "谢谢你",
+            "expect": {"rag_empty": True},
+        },
+    ]
+    long_answer = "你好！" + ("完整回答内容" * 20)
+    payload = {
+        "dry_run": False,
+        "cases": [
+            {
+                "suite": "chitchat",
+                "id": "chat_01",
+                "title": "寒暄不走知识库作答",
+                "passed": True,
+                "latency_ms": 1200,
+                "assistant_text": long_answer,
+                "assistant_preview": long_answer[:80],
+                "expect": {"rag_empty": True},
+                "checks": {"rag_empty": True},
+                "retrieval_intent": "chitchat",
+                "retrieval_plan": {"intent": "chitchat", "run_rag": False},
+            }
+        ],
+    }
+    rows = full_case_table(payload, points=points)
+    assert len(rows) == 2
+    assert rows[0][4] == "通过"
+    assert rows[1][4] == "未执行"
+    assert rows[0][13] == long_answer
+    details = render_case_details(payload, points=points)
+    assert "chat_01" in details
+    assert "chat_02" in details
+    assert long_answer in details
+    assert "未执行" in details

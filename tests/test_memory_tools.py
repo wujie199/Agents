@@ -63,6 +63,8 @@ def test_build_memory_tools_full_stack():
     )
     names = {t.name for t in tools}
     assert names == {
+        "web_search",
+        "rag_search",
         "session_search",
         "remember_user_fact",
         "memory",

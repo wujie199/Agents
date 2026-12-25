@@ -49,5 +49,5 @@ roles:
     monkeypatch.setenv("OCR_MODEL_ROOT", "/new/ocr")
     reg = ModelRegistry(config_path=str(models_file))
     assert reg._get_profile_for_role("embedding").model_path == "/new/emb"
-    assert reg._get_profile_for_role("rerank").model_path == "/new/rerank"
+    assert reg._profiles["rerank_bge"].model_path == "/new/rerank"
     assert reg.get_ocr_model_root() == "/new/ocr"

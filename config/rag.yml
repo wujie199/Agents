@@ -1,4 +1,4 @@
-# RAG 基座（profile 增量见 rag.faq.yml / rag.general.yml / rag.contract.yml；模型见 models.yml）
+# RAG 配置（一类一文件）。faq / general / contract / production 增量见下方 profiles；模型见 models.yml
 
 collection_name: agent
 
@@ -165,3 +165,108 @@ eval:
   output:
     results_dir: agent_eval/results/rag
     preview_chars: 500
+
+profiles:
+  faq:
+    enable_graph_index: false
+    chunk_pipeline:
+      domain: faq
+      child_target_chars: 400
+    ingest:
+      enable_header_footer_dedup: true
+    cleaners:
+      default:
+        name: faq_default
+        cleaners:
+          - type: unicode_normalizer
+          - type: special_char
+            preserve_chinese: true
+            preserve_punctuation: true
+          - type: whitespace
+          - type: noise
+          - type: duplicate
+          - type: length_filter
+            min_length: 5
+            min_meaningful_chars: 3
+    retrieval:
+      auto_route: false
+
+  general:
+    enable_graph_index: false
+    chunk_pipeline:
+      domain: general
+      preserve_faq_pairs: true
+      target_min: 120
+      target_max: 360
+      target_ideal: 220
+      max_chunk_size: 1000
+      child_target_chars: 180
+      parent_min_chars: 400
+      parent_max_chars: 900
+      contextual_prefix_max_chars: 80
+      prefer_html_tables: false
+      max_table_rows: 8
+      max_table_chars: 800
+      max_unit_chars: 700
+    ingest:
+      enable_header_footer_dedup: true
+    retrieval:
+      auto_route: false
+    rewrite:
+      two_stage:
+        require_maintenance_source: false
+
+  contract:
+    enable_graph_index: false
+    chunk_pipeline:
+      domain: legal
+    cleaners:
+      default:
+        name: contract_default
+        cleaners:
+          - type: unicode_normalizer
+          - type: html
+          - type: special_char
+            preserve_chinese: true
+            preserve_punctuation: true
+          - type: legal
+          - type: privacy
+            mask_phone: true
+            mask_email: true
+            mask_id_card: true
+            mask_bank_card: true
+          - type: whitespace
+          - type: duplicate
+          - type: length_filter
+            min_length: 5
+            min_meaningful_chars: 3
+      domains:
+        word:
+          name: contract_word
+          cleaners:
+            - type: unicode_normalizer
+            - type: legal
+            - type: privacy
+              mask_phone: true
+              mask_email: true
+              mask_id_card: true
+              mask_bank_card: true
+            - type: whitespace
+            - type: duplicate
+            - type: length_filter
+              min_length: 5
+              min_meaningful_chars: 3
+    retrieval:
+      hybrid_weights: [0.5, 0.5]
+      auto_route: false
+
+  production:
+    enable_graph_index: false
+    ingest:
+      ocr_fast: false
+      ocr_device: cpu
+    retrieval:
+      use_mock_rerank_fallback: false
+      auto_route: true
+      rerank_min_score: 0.35
+

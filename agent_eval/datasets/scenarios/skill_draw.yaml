@@ -42,3 +42,31 @@ cases:
       drawing: true
       artifact_any: ["svg"]
       contains_any: ["环岛", "道路", "平面"]
+  - id: skill_03
+    title: 口语化请求画直路
+    component: tools
+    scenario: skill_draw
+    tags: [scenario, skill, colloquial]
+    turns:
+      - message: 帮我画条直路
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: true
+      tools_any: ["draw_road"]
+      drawing: true
+      artifact_any: ["svg"]
+      contains_any: ["直线", "直路", "道路", "平面", "车道"]
+  - id: skill_04
+    title: 口语化询问能画哪些路
+    component: tools
+    scenario: skill_draw
+    tags: [scenario, skill, colloquial]
+    turns:
+      - message: 能画啥路啊
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: true
+      tools_any: ["list_road_types", "workspace_info"]
+      contains_any: ["直线", "弯道", "交叉口", "环岛", "高速"]

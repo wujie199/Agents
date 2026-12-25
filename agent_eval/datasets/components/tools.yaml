@@ -59,3 +59,33 @@ cases:
       rag_empty: true
       tools_any: ["list_road_types", "workspace_info"]
       contains_any: ["直线", "弯道", "交叉口", "环岛", "高速"]
+  - id: tool_draw_straight_oral
+    title: 口语化绘制直路并产出 SVG
+    component: tools
+    scenario: skill_draw
+    tags: [component, tools, skill, colloquial]
+    blocker: true
+    turns:
+      - message: 帮我画条直路
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: true
+      tools_any: ["draw_road"]
+      drawing: true
+      artifact_any: ["svg"]
+      contains_any: ["直线", "直路", "道路", "平面", "车道"]
+  - id: tool_list_road_types_oral
+    title: 口语化列出可绘制道路类型
+    component: tools
+    scenario: skill_draw
+    tags: [component, tools, skill, colloquial]
+    blocker: true
+    turns:
+      - message: 能画啥路啊
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: true
+      tools_any: ["list_road_types", "workspace_info"]
+      contains_any: ["直线", "弯道", "交叉口", "环岛", "高速"]

@@ -13,6 +13,8 @@ _LEGACY_MEMORY_FILENAMES = frozenset(
         "memory.dev-cold.example.yml",
         "memory.dev-skills.example.yml",
         "memory.dev-l4-http.example.yml",
+        "memory.production.yml",
+        "memory.production.example.yml",
     }
 )
 
@@ -87,12 +89,12 @@ def ensure_memory_config_env(
     *,
     profile: str = "dev",
 ) -> str:
-    """production profile 未设 MEMORY_CONFIG 时自动指向生产示例配置。"""
+    """production 未设 MEMORY_CONFIG 时使用 memory.yml 的 production profile。"""
     if os.environ.get("MEMORY_CONFIG"):
         return os.environ["MEMORY_CONFIG"]
     path = resolve_memory_config_path(config_dir, profile=profile)
     if profile == "production":
-        os.environ.setdefault("MEMORY_CONFIG", path)
+        os.environ.setdefault("MEMORY_PROFILE", "production")
     return path
 
 
@@ -108,7 +110,10 @@ def load_memory_config(config_path: str = "config/memory.yml") -> dict[str, Any]
     config_dir = str(path.parent) if path.parent.is_dir() else "config"
 
     cfg = dict(DEFAULT_MEMORY_CONFIG)
-    loaded = load_memory_yaml_document(path, config_dir=config_dir)
+    memory_profile = os.environ.get("MEMORY_PROFILE")
+    loaded = load_memory_yaml_document(
+        path, config_dir=config_dir, memory_profile=memory_profile
+    )
     if loaded or path.exists():
         cfg.update(loaded)
     cfg["_config_path"] = str(path if path.exists() or env_path else config_path)

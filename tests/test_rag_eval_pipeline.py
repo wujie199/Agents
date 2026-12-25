@@ -22,6 +22,7 @@ from knowledge.rag.evaluation.metrics import check_ragas_import, metric_names_fo
 from knowledge.rag.evaluation.pipeline import (
     PipelineRow,
     generate_answer,
+    run_pipeline,
     run_pipeline_sample,
 )
 from knowledge.rag.evaluation.report import build_summary, render_report_md, write_run_reports
@@ -162,6 +163,67 @@ async def test_run_pipeline_sample_retrieval_only():
     assert row.answer == ""
     assert row.retrieval_empty is True
     assert row.retrieval_degraded is True
+
+
+@pytest.mark.asyncio
+async def test_run_pipeline_concurrency_keeps_sample_order():
+    import asyncio
+
+    bundle = EvidenceBundle(
+        evidences=[
+            Evidence(
+                id="e1",
+                content="检索片段",
+                source_type=SourceType.VECTOR,
+                score=0.9,
+            )
+        ],
+        empty=False,
+    )
+    active = 0
+    max_active = 0
+
+    async def _retrieve(*_args, **_kwargs):
+        nonlocal active, max_active
+        active += 1
+        max_active = max(max_active, active)
+        await asyncio.sleep(0.05)
+        active -= 1
+        return bundle
+
+    mock_rag = MagicMock()
+    mock_rag.route_and_retrieve = AsyncMock(side_effect=_retrieve)
+    mock_llm = MagicMock()
+    mock_response = MagicMock()
+    mock_response.choices = [MagicMock()]
+    mock_response.choices[0].message.content = "生成的回答"
+    mock_llm.ainvoke = AsyncMock(return_value=mock_response)
+    mock_models = MagicMock()
+    mock_models.get_model = MagicMock(return_value=mock_llm)
+    request = RequestContext(
+        tenant_id="default",
+        user_id="u",
+        session_id="s",
+        trace_id="t",
+        channel="test",
+    )
+    ctx = RunContext(request=request, rag=mock_rag, models=mock_models, extra={"data_dir": "data"})
+    samples = [
+        EvalSample(id="s1", question="问题1？", ground_truth="答案1"),
+        EvalSample(id="s2", question="问题2？", ground_truth="答案2"),
+        EvalSample(id="s3", question="问题3？", ground_truth="答案3"),
+    ]
+    rows = await run_pipeline(
+        ctx,
+        samples,
+        mode="full",
+        eval_cfg=load_eval_config("config"),
+        profile="dev",
+        data_dir="var/data",
+        concurrency=3,
+    )
+    assert [row.id for row in rows] == ["s1", "s2", "s3"]
+    assert max_active >= 2
 
 
 @pytest.mark.asyncio

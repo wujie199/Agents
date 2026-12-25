@@ -41,6 +41,7 @@ async def run_rag_eval(
     data_dir: str = "var/data",
     skip_ragas: bool = False,
     tenant_id: str | None = None,
+    concurrency: int = 1,
 ) -> dict[str, Any]:
     """Run end-to-end RAG evaluation and write reports.
 
@@ -93,6 +94,7 @@ async def run_rag_eval(
         eval_cfg=eval_cfg,
         profile=profile,
         data_dir=data_dir,
+        concurrency=concurrency,
     )
 
     metric_means: dict[str, float | None] = {}

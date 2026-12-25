@@ -45,6 +45,10 @@ def test_classify_mixed_recall_knowledge():
 
 def test_classify_chitchat():
     assert classify_intent("你好", _cfg()) == "chitchat"
+    assert classify_intent("谢谢你", _cfg()) == "chitchat"
+    assert classify_intent("你好呀", _cfg()) == "chitchat"
+    assert classify_intent("嗨", _cfg()) == "chitchat"
+    assert classify_intent("咋整", _cfg()) == "clarify"
     assert classify_intent("介绍一下你自己", _cfg()) == "chitchat"
     assert classify_intent("请介绍一下你自己", _cfg()) == "chitchat"
     assert classify_intent("你能做什么", _cfg()) == "chitchat"
@@ -168,6 +172,29 @@ def test_clarify_vague_query_skips_retrieval():
 
 def test_knowledge_with_object_not_clarify():
     assert classify_intent("查一下 Redis 集群怎么配", _cfg()) == "knowledge"
+    assert classify_intent("查一下尘盒多久清理一次", _cfg()) == "knowledge"
+    assert classify_intent("故障代码E1", _cfg()) == "knowledge"
+
+
+def test_real_skill_and_cross_session_routing():
+    draw = build_retrieval_plan("现在能画哪些道路类型？", _cfg(), enable_rag=True)
+    assert draw.intent == "skill"
+    assert draw.run_skill
+    assert not draw.run_rag
+    oral_draw = build_retrieval_plan("帮我画条直路", _cfg(), enable_rag=True)
+    assert oral_draw.intent == "skill"
+    assert oral_draw.run_skill
+    assert not oral_draw.run_rag
+    guard = build_retrieval_plan("如何用工具拆尘盒", _cfg(), enable_rag=True)
+    assert guard.intent == "knowledge"
+    assert not guard.run_skill
+    corrected = build_retrieval_plan("不是画路，是问环岛规范", _cfg(), enable_rag=True)
+    assert corrected.intent == "knowledge"
+    assert not corrected.run_skill
+    cross = build_retrieval_plan("别的会话里尘盒怎么清理", _cfg(), enable_rag=True)
+    assert cross.intent == "recall"
+    assert cross.recall_scope == "user"
+    assert not cross.run_rag
 
 
 def test_recall_stored_name_not_profile():

@@ -2,8 +2,8 @@ name: routing
 component: routing
 kind: component
 runner: routing
-version: "2026-12-23"
-description: 路由组件评测，复用 routing golden，不调用大模型。
+version: "2026-12-25"
+description: 路由组件评测，复用压缩后的 routing golden，覆盖边界问法和真实追问，走硬规则和正则。100% 只表示规则回归通过。
 runner_config:
   fixture: agent_eval/datasets/golden/routing/routing_golden.yml
   clarify_queries:

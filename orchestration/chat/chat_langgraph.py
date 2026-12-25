@@ -351,6 +351,7 @@ async def stream_chat_turn_langgraph_events(
                     session.chat_cfg,
                     rag_evidence_hit=rag_hit,
                     force_direct=bool((ctx.extra or {}).get("force_direct_llm")),
+                    task_kind=str((ctx.extra or {}).get("task_kind") or "simple"),
                 ):
                     lc_messages = output.get("messages") or []
                     async for payload in _stream_direct_after_prepare(

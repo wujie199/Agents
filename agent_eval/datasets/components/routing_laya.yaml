@@ -1,0 +1,27 @@
+name: routing_laya
+component: routing
+kind: component
+runner: routing
+version: "2026-12-25"
+description: Laya 路由评测。intent_accuracy 是回退后的最终意图，model_accuracy 才是 Laya 自身分类准确率。
+runner_config:
+  layer: laya
+  fixture: agent_eval/datasets/golden/routing/routing_laya.yml
+  clarify_queries: []
+gate:
+  min_pass_rate: 1.0
+  blocker_must_pass: true
+  thresholds:
+    intent_accuracy: { min: 1.0 }
+    layer_invoke_accuracy: { min: 1.0 }
+cases:
+  - id: routing_laya_job
+    title: Laya 意图路由评测
+    component: routing
+    scenario: routing_laya
+    tags: [component, routing, laya]
+    blocker: true
+    turns:
+      - message: routing laya eval job
+    expect:
+      nonempty: false

@@ -1,5 +1,0 @@
-# 生产 Chat 增量 — export CHAT_CONFIG=config/chat.production.example.yml
-chat:
-  max_history_turns: 12
-  max_history_chars: 16000
-  rag_min_score: 0.35

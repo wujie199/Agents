@@ -49,6 +49,8 @@ def score_case(
         "prompt_tokens": turn.prompt_tokens,
         "completion_tokens": turn.completion_tokens,
         "tool_calls": list(turn.tool_calls),
+        "retrieval_intent": turn.retrieval_intent,
+        "retrieval_plan": dict(turn.retrieval_plan or {}),
     }
 
     if expect.get("http_ok", True) and not turn.ok:
@@ -130,6 +132,27 @@ def score_case(
             "web_search_prefetch 期望 "
             f"{bool(expect['web_search_prefetch'])}，实际 {bool(turn.web_search_prefetch)}"
         )
+
+    plan = turn.retrieval_plan if isinstance(turn.retrieval_plan, dict) else {}
+    actual_intent = str(turn.retrieval_intent or plan.get("intent") or "").strip()
+    if expected_intent := str(expect.get("retrieval_intent") or "").strip():
+        checks["retrieval_intent"] = actual_intent
+        if actual_intent != expected_intent:
+            reasons.append(f"retrieval_intent {actual_intent or '-'} != {expected_intent}")
+    if "run_rag" in expect:
+        actual_rag = plan.get("run_rag")
+        checks["run_rag"] = actual_rag
+        if actual_rag is None or bool(actual_rag) != bool(expect["run_rag"]):
+            reasons.append(
+                f"run_rag 期望 {bool(expect['run_rag'])}，实际 {actual_rag}"
+            )
+    if "run_skill" in expect:
+        actual_skill = plan.get("run_skill")
+        checks["run_skill"] = actual_skill
+        if actual_skill is None or bool(actual_skill) != bool(expect["run_skill"]):
+            reasons.append(
+                f"run_skill 期望 {bool(expect['run_skill'])}，实际 {actual_skill}"
+            )
 
     return CaseScore(
         case_id=case.id,

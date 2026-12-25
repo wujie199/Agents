@@ -43,16 +43,16 @@ def test_deep_merge_chunk_pipeline_delta():
 
 def test_faq_profile_merges_base_metadata_rules():
     path = resolve_rag_pipeline_config_path(CONFIG_DIR, profile="faq")
-    raw = load_rag_yaml_document(path, config_dir=CONFIG_DIR)
+    raw = load_rag_yaml_document(path, config_dir=CONFIG_DIR, profile="faq")
     rules = (raw.get("metadata") or {}).get("rules") or []
     assert any(r.get("name") == "contract" for r in rules)
 
 
 def test_resolve_profile_paths():
     faq_path = resolve_rag_pipeline_config_path(CONFIG_DIR, profile="faq")
-    assert faq_path.endswith("rag.faq.yml")
+    assert faq_path.endswith("rag.yml")
     contract_path = resolve_rag_pipeline_config_path(CONFIG_DIR, profile="contract")
-    assert contract_path.endswith("rag.contract.yml")
+    assert contract_path.endswith("rag.yml")
 
 
 def test_detect_rag_profile_for_path():
@@ -67,8 +67,10 @@ def test_detect_rag_profile_for_path():
 
 def test_load_general_profile_config():
     path = resolve_rag_pipeline_config_path(CONFIG_DIR, profile="general")
-    assert path.endswith("rag.general.yml")
-    cfg = load_rag_pipeline_config(config_path=path, config_dir=CONFIG_DIR)
+    assert path.endswith("rag.yml")
+    cfg = load_rag_pipeline_config(
+        config_path=path, config_dir=CONFIG_DIR, profile="general"
+    )
     assert cfg.chunk_pipeline.domain == "general"
     assert cfg.chunk_pipeline.preserve_faq_pairs is True
     assert cfg.chunk_pipeline.target_max <= 380
@@ -81,7 +83,9 @@ def test_load_general_profile_config():
 
 def test_load_faq_profile_config():
     path = resolve_rag_pipeline_config_path(CONFIG_DIR, profile="faq")
-    cfg = load_rag_pipeline_config(config_path=path, config_dir=CONFIG_DIR)
+    cfg = load_rag_pipeline_config(
+        config_path=path, config_dir=CONFIG_DIR, profile="faq"
+    )
     assert cfg.chunk_strategy == "seven_step"
     assert cfg.chunk_pipeline.domain == "faq"
     assert cfg.chunk_pipeline.child_target_chars == 400
@@ -102,7 +106,9 @@ def test_load_faq_profile_config():
 
 def test_load_contract_profile_config():
     path = resolve_rag_pipeline_config_path(CONFIG_DIR, profile="contract")
-    cfg = load_rag_pipeline_config(config_path=path, config_dir=CONFIG_DIR)
+    cfg = load_rag_pipeline_config(
+        config_path=path, config_dir=CONFIG_DIR, profile="contract"
+    )
     assert cfg.chunk_strategy == "seven_step"
     assert cfg.chunk_pipeline.domain == "legal"
     assert cfg.chunk_pipeline.target_min == 100
@@ -122,7 +128,9 @@ def test_load_contract_profile_config():
 
 def test_build_cleaner_from_rag_config_contract():
     path = resolve_rag_pipeline_config_path(CONFIG_DIR, profile="contract")
-    cfg = load_rag_pipeline_config(config_path=path, config_dir=CONFIG_DIR)
+    cfg = load_rag_pipeline_config(
+        config_path=path, config_dir=CONFIG_DIR, profile="contract"
+    )
     cleaner = build_cleaner_from_rag_config(cfg)
     text = "甲方张三，电话13800138000，email@test.com"
     out = cleaner.clean(text)
@@ -132,7 +140,9 @@ def test_build_cleaner_from_rag_config_contract():
 
 def test_load_rag_embedding_pipeline_config():
     path = resolve_rag_pipeline_config_path(CONFIG_DIR, profile="faq")
-    cfg = load_rag_pipeline_config(config_path=path, config_dir=CONFIG_DIR)
+    cfg = load_rag_pipeline_config(
+        config_path=path, config_dir=CONFIG_DIR, profile="faq"
+    )
     assert cfg.embedding.batch_size == 32
     assert cfg.embedding.max_tokens == 512
     assert "检索" in cfg.embedding.query_instruction
@@ -146,6 +156,13 @@ def test_load_base_rag_config():
     assert cfg.enable_graph_index is False
     assert cfg.ingest.mode == "ocr_only"
     assert cfg.embedding.batch_size == 32
+
+
+def test_load_production_profile_config():
+    cfg = load_rag_pipeline_config(config_dir=CONFIG_DIR, profile="production")
+    assert cfg.retrieval.auto_route is True
+    assert cfg.retrieval.rerank_min_score == 0.35
+    assert cfg.retrieval.use_mock_rerank_fallback is False
 
 
 def test_unknown_profile_raises():

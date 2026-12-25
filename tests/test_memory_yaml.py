@@ -11,7 +11,7 @@ from memory.adapters.memory_yaml import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-PROD_MEMORY = str(REPO_ROOT / "config" / "memory.production.example.yml")
+PROD_MEMORY = str(REPO_ROOT / "config" / "memory.yml")
 
 
 def test_flatten_sectioned_memory_yml():
@@ -49,8 +49,9 @@ def test_memory_profile_l4_http(monkeypatch):
 
 
 def test_production_example_nested(monkeypatch):
-    monkeypatch.setenv("MEMORY_CONFIG", PROD_MEMORY)
-    cfg = load_memory_config()
+    monkeypatch.delenv("MEMORY_CONFIG", raising=False)
+    monkeypatch.setenv("MEMORY_PROFILE", "production")
+    cfg = load_memory_config(PROD_MEMORY)
     assert cfg.get("archive_backend") == "postgresql"
     assert cfg.get("l1_store_backend") == "langgraph"
     assert cfg.get("enable_session_vector_index") is True
@@ -58,8 +59,9 @@ def test_production_example_nested(monkeypatch):
 
 
 def test_memory_production_merges_base(monkeypatch):
-    monkeypatch.setenv("MEMORY_CONFIG", PROD_MEMORY)
-    cfg = load_memory_config()
+    monkeypatch.delenv("MEMORY_CONFIG", raising=False)
+    monkeypatch.setenv("MEMORY_PROFILE", "production")
+    cfg = load_memory_config(PROD_MEMORY)
     assert cfg.get("hot_memory_max_chars") == 2200
     assert cfg.get("store_dir") == "var/data/memory_prod"
 

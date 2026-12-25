@@ -10,6 +10,8 @@ from agent_eval.program.paths import DATASETS_DIR
 
 COMPONENT_LABELS = {
     "routing": "路由",
+    "routing_laya": "Laya 路由",
+    "routing_llm": "LLM 路由",
     "rag": "RAG",
     "memory": "记忆",
     "tools": "工具",
@@ -25,6 +27,7 @@ SCENARIO_LABELS = {
     "isolation": "租户隔离",
     "web_search": "联网搜索",
     "regression": "故障回归",
+    "followup": "多轮追问",
 }
 
 
@@ -79,7 +82,9 @@ def _sort_ids(kind_prefix: str, names: list[str]) -> list[str]:
 
 def _label_for(kind: str, suite_name: str, component: str) -> str:
     if kind == "component":
-        title = COMPONENT_LABELS.get(component or suite_name, suite_name)
+        title = COMPONENT_LABELS.get(suite_name) or COMPONENT_LABELS.get(
+            component or suite_name, suite_name
+        )
     else:
         title = SCENARIO_LABELS.get(suite_name, suite_name)
     folder = "scenarios" if kind == "scenario" else "components"

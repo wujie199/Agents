@@ -382,7 +382,7 @@ def build_chunks_from_txt(
     from knowledge.rag.application.indexing.index_manifest import doc_id_from_file_md5, file_md5_hex
 
     resolved = resolve_rag_pipeline_config_path(config_dir=config_dir, profile=profile)
-    cfg = load_offline_config(config_dir, config_path=resolved)
+    cfg = load_offline_config(config_dir, config_path=resolved, profile=profile)
     ingest_port = build_offline_ingest_port(cfg)
     fid = doc_id or doc_id_from_file_md5(file_md5_hex(txt_path))
     tenant_id = "default"

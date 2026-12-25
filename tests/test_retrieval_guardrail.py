@@ -40,6 +40,11 @@ def test_hard_rule_profile_name():
     assert not validate_llm_intent("叫武杰", _cfg(), "chitchat")
 
 
+def test_llm_clarify_requires_vague_query():
+    assert not validate_llm_intent("还记得吗", _cfg(), "clarify")
+    assert validate_llm_intent("帮我查一下", _cfg(), "clarify")
+
+
 def test_meta_recall_not_ambiguous():
     assert not is_ambiguous_for_llm_router("之前问过什么", _cfg())
 

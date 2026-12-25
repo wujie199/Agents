@@ -67,6 +67,7 @@ class GateSpec:
     extra: dict[str, Any] = field(default_factory=dict)
     repeat: int = 1
     max_steps: int = 0
+    concurrency: int = 4
 
 
 def _read_yaml(path: Path) -> dict[str, Any]:
@@ -240,7 +241,7 @@ def load_gate(path: str | Path | None = None) -> GateSpec:
     known = {
         "name", "suite", "suites", "base_url", "tenant_id", "engine", "timeout_sec",
         "end_session", "min_pass_rate", "blocker_must_pass", "require_health",
-        "thresholds", "repeat", "max_steps",
+        "thresholds", "repeat", "max_steps", "concurrency",
     }
     thresholds = dict(thresholds)
     if not thresholds and isinstance(runtime.get("thresholds"), dict):
@@ -266,6 +267,7 @@ def load_gate(path: str | Path | None = None) -> GateSpec:
         extra={k: v for k, v in data.items() if k not in known},
         repeat=max(1, int(_pick("repeat", 1) or 1)),
         max_steps=int(_pick("max_steps", 0) or 0),
+        concurrency=max(1, int(_pick("concurrency", 4) or 4)),
     )
 
 
@@ -298,6 +300,10 @@ def merge_suite_gate(runtime: GateSpec, suite: SuiteSpec) -> GateSpec:
         extra=dict(runtime.extra),
         repeat=max(1, int(suite_gate.get("repeat") or runtime.repeat or 1)),
         max_steps=int(suite_gate.get("max_steps") or runtime.max_steps or 0),
+        concurrency=max(
+            1,
+            int(suite_gate.get("concurrency") or runtime.concurrency or 4),
+        ),
     )
 
 

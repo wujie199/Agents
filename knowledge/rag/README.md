@@ -34,7 +34,7 @@ knowledge/rag/
 ## 生产配置
 
 ```bash
-export RAG_CONFIG=config/rag.production.example.yml
+export RAG_PROFILE=production
 export RAG_EMBEDDING_MODEL_PATH=/opt/models/embedding/bge-small-zh-v1.5
 export RAG_RERANK_MODEL_PATH=/opt/models/rerank/bge-reranker-base
 export OCR_MODEL_ROOT=/opt/models/ocr
@@ -42,10 +42,11 @@ export OCR_MODEL_ROOT=/opt/models/ocr
 
 ## 按文档类型 profile
 
-| profile | 配置文件 | 适用 |
+| profile | 配置位置 | 适用 |
 |---------|----------|------|
-| `faq` | `config/rag.faq.yml` | FAQ PDF（OCR + 七步 + faq domain） |
-| `contract` | `config/rag.contract.yml` | Word 合同（OCR + 七步 + legal/privacy 清洗） |
+| `faq` | `config/rag.yml` → `profiles.faq` | FAQ PDF（OCR + 七步 + faq domain） |
+| `contract` | `config/rag.yml` → `profiles.contract` | Word 合同（OCR + 七步 + legal/privacy 清洗） |
+| `general` | `config/rag.yml` → `profiles.general` | 普通 PDF/文档 |
 
 ```bash
 python knowledge/build_rag_index.py --profile faq data/test_docs/*.pdf

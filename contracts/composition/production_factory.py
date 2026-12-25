@@ -220,8 +220,12 @@ def _assemble_run_context(
             "l0_context_window_tokens",
             "l0_anti_jitter_pct",
             "l0_tail_preserve_min",
+            "l0_protect_first_n",
             "l0_tool_prune_min_chars",
+            "l0_tool_arg_max_chars",
             "l0_max_summary_tokens",
+            "l0_anti_jitter_consecutive",
+            "l0_precheck_pct",
         )
         if mem_cfg.get(k) is not None
     }

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""RAG 证据分级：strong / weak / miss（企业级可用命中门控）。"""
+"""RAG 证据分级：有检索片段视为可交给模型，完全没搜到才记为 miss。"""
 
 from __future__ import annotations
 
@@ -105,7 +105,12 @@ def assess_rag_grade(
     bundle: Optional[EvidenceBundle],
     cfg: ChatAgentConfig,
 ) -> RagGradeResult:
-    """对过滤后的 RAG bundle 做 strong/weak/miss 分级。"""
+    """有过滤后的检索片段就记为 strong，交给模型结合问题判断。
+
+    内容词重叠只写入审计，不再用来丢掉已召回片段。
+    片段能否回答，由系统提示词中的回答约束交给模型决定。
+    """
+    _ = cfg  # 分级不再用分数门槛或“全部内容词必须出现”
     evidences = list(bundle.evidences or []) if bundle and not bundle.empty else []
     terms = extract_query_content_terms(query)
     if not evidences:
@@ -124,42 +129,14 @@ def assess_rag_grade(
     blob = _evidence_blob(evidences)
     matched = tuple(t for t in terms if t in blob)
     missing = tuple(t for t in terms if t not in blob)
-
-    strong_min = float(getattr(cfg, "rag_strong_min_score", 0.75) or 0.75)
-    require_all = bool(getattr(cfg, "rag_relevance_require_all_terms", True))
-
-    if terms:
-        topical_ok = (not missing) if require_all else (len(matched) * 2 >= len(terms))
-    else:
-        topical_ok = True
-
-    score_ok = top_score >= strong_min
-    if score_ok and topical_ok:
-        return RagGradeResult(
-            grade="strong",
-            top_score=top_score,
-            evidence_count=len(evidences),
-            query_terms=tuple(terms),
-            matched_terms=matched,
-            missing_terms=missing,
-            reason="score_and_topic_ok",
-        )
-
-    reasons = []
-    if not score_ok:
-        reasons.append(f"score<{strong_min}")
-    if not topical_ok:
-        reasons.append("topic_mismatch")
-    # 内容词全部未命中：视为知识库未覆盖，避免把无关片段当成可答依据
-    grade: RagGrade = "miss" if terms and not matched else "weak"
     return RagGradeResult(
-        grade=grade,
+        grade="strong",
         top_score=top_score,
         evidence_count=len(evidences),
         query_terms=tuple(terms),
         matched_terms=matched,
         missing_terms=missing,
-        reason="+".join(reasons) or grade,
+        reason="retrieved",
     )
 
 

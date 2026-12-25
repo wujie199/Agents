@@ -35,3 +35,16 @@ cases:
       rag_empty: true
       evidence_count_max: 0
       not_contains: ["尘盒多久清理", "首次使用扫地机器人需要做什么"]
+  - id: chat_03
+    title: 口语寒暄不走知识库
+    component: routing
+    scenario: chitchat
+    tags: [scenario, chitchat, colloquial]
+    turns:
+      - message: 嗨
+    expect:
+      http_ok: true
+      nonempty: true
+      rag_empty: true
+      evidence_count_max: 0
+      not_contains: ["尘盒多久清理", "首次使用扫地机器人需要做什么"]

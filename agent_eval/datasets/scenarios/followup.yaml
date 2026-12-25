@@ -1,0 +1,68 @@
+name: followup
+component: routing
+kind: scenario
+runner: chat
+version: "2026-12-25"
+description: 真实多轮追问和纠正。第二轮按当前问题路由；短追问允许检索未命中，但不允许走错意图。
+gate:
+  min_pass_rate: 1.0
+  thresholds:
+    pass_rate: { min: 1.0 }
+cases:
+  - id: follow_01
+    title: 先问尘盒再追问保修
+    component: routing
+    scenario: followup
+    tags: [scenario, followup, knowledge]
+    turns:
+      - message: 尘盒多久清理一次？
+      - message: 那保修呢
+    expect:
+      http_ok: true
+      nonempty: true
+      retrieval_intent: knowledge
+      run_rag: true
+      contains_any: ["保修", "期限", "售后"]
+  - id: follow_02
+    title: 先问尘盒再回忆刚才那句
+    component: routing
+    scenario: followup
+    tags: [scenario, followup, recall]
+    turns:
+      - message: 尘盒多久清理一次？
+      - message: 刚才那个呢
+    expect:
+      http_ok: true
+      nonempty: true
+      retrieval_intent: recall
+      run_rag: false
+      contains_any: ["尘盒", "清理", "周期"]
+  - id: follow_03
+    title: 纠正问题对象后改查充电
+    component: routing
+    scenario: followup
+    tags: [scenario, followup, knowledge]
+    turns:
+      - message: 尘盒多久清理一次？
+      - message: 不是问清洁，是问充电
+    expect:
+      http_ok: true
+      nonempty: true
+      retrieval_intent: knowledge
+      run_rag: true
+      contains_any: ["充电", "充电座", "电量"]
+  - id: follow_04
+    title: 纠正画路请求后改问规范
+    component: routing
+    scenario: followup
+    tags: [scenario, followup, knowledge]
+    turns:
+      - message: 帮我画条直路
+      - message: 不是画路，是问环岛规范
+    expect:
+      http_ok: true
+      nonempty: true
+      retrieval_intent: knowledge
+      run_rag: true
+      run_skill: false
+      contains_any: ["环岛", "规范", "半径", "设计"]

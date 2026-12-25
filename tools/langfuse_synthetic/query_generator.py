@@ -131,7 +131,7 @@ def load_models_role_config(
 
     roles = raw.get("roles") or {}
     role_cfg = roles.get(role) or roles.get("main_llm") or {}
-    instance_name = role_cfg.get("instance") or "dashscope_chat"
+    instance_name = role_cfg.get("instance") or "qwen37_plus"
     inst = (raw.get("instances") or {}).get(instance_name) or {}
 
     def _resolve(value: str | None, env_key: str | None) -> str:

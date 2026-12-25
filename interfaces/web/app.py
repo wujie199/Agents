@@ -203,6 +203,17 @@ def _format_rag_markdown(evidences: list[dict]) -> str:
     return "\n".join(parts)
 
 
+async def poll_stream_task(task: asyncio.Task, timeout: float) -> tuple[str, Any]:
+    """等待下一条流事件。脉冲超时只返回 pending，不取消正在进行的生成。"""
+    done, _pending = await asyncio.wait({task}, timeout=timeout)
+    if not done:
+        return "pending", None
+    try:
+        return "event", task.result()
+    except StopAsyncIteration:
+        return "stop", None
+
+
 def _format_recall_preview_lines(preview: str, strategy: str) -> list[str]:
     """格式化会话回忆预览（meta 策略按行倒序展示）。"""
     text = (preview or "").strip()
@@ -255,6 +266,20 @@ def _format_memory_markdown(memory_summary: dict) -> str:
     intent = memory_summary.get("retrieval_intent")
     if intent:
         hermes_bits.append(f"- **检索意图**: `{intent}`")
+    task_kind = str(memory_summary.get("task_kind") or "").strip()
+    if task_kind:
+        one_step = "能一步做完" if memory_summary.get("one_step", True) else "需要分步"
+        hermes_bits.append(f"- **任务类型**: `{task_kind}` · {one_step}")
+    complexity_reason = str(memory_summary.get("complexity_reason") or "").strip()
+    if complexity_reason and task_kind == "complex":
+        hermes_bits.append(f"- **复杂原因**: `{complexity_reason}`")
+    task_steps = memory_summary.get("task_steps") or []
+    if task_kind == "complex" and task_steps:
+        step_text = " → ".join(
+            str(step.get("action") or "") for step in task_steps if isinstance(step, dict)
+        )
+        if step_text:
+            hermes_bits.append(f"- **任务计划**: {step_text}")
     rag_grade = memory_summary.get("rag_grade")
     if rag_grade:
         hermes_bits.append(f"- **RAG 分级**: `{rag_grade}`")
@@ -269,14 +294,13 @@ def _format_memory_markdown(memory_summary: dict) -> str:
     path = memory_summary.get("memory_path")
     gen_mode = str(memory_summary.get("generation_mode") or "").strip()
     if gen_mode == "react":
-        hermes_bits.append("- **生成模式**: `react` · 行动层 ReAct（写记忆/技能）")
+        hermes_bits.append("- **生成模式**: `react` · 按计划调用工具")
     elif gen_mode == "pipeline" or intent in (
         "knowledge",
         "recall",
-        "recall_and_knowledge",
         "chitchat",
     ):
-        hermes_bits.append("- **生成模式**: `pipeline` · 流水线问答（主路径 A）")
+        hermes_bits.append("- **生成模式**: `pipeline` · 简单任务直接完成")
     elif path:
         path_label = (
             "工具已注册（仅行动意图使用）"
@@ -340,6 +364,19 @@ def _sanitize_road_svg(svg: str) -> str:
     return text.strip()
 
 
+def _chat_stream_drawing_json(event: dict) -> str:
+    """把后端 drawing 事件转成 on_chat 能识别的 JSON，避免图纸在流里被丢掉。"""
+    return json.dumps(
+        {
+            "type": "drawing",
+            "svg": event.get("svg") or "",
+            "summary": event.get("summary") or "",
+            "road_type": event.get("road_type") or "",
+        },
+        ensure_ascii=False,
+    )
+
+
 def _format_road_drawing_html(drawing: dict) -> str:
     """将 draw_road 事件渲染为可滚动 CAD 图纸卡片（HTML）。"""
     svg = _sanitize_road_svg(str(drawing.get("svg") or ""))
@@ -348,11 +385,20 @@ def _format_road_drawing_html(drawing: dict) -> str:
     summary = str(drawing.get("summary") or "").strip()
     road_type = str(drawing.get("road_type") or "").strip()
     title = summary or (f"道路平面图（{road_type}）" if road_type else "道路平面图")
+    # Chatbot 会剥掉 SVG 的 viewBox，内联图纸会被裁成默认 300×150。
+    # 改成 data URI 图片，浏览器按原始 viewBox 完整绘制。
+    import base64
+    from html import escape
+
+    safe_title = escape(title)
+    encoded = base64.b64encode(svg.encode("utf-8")).decode("ascii")
     return (
-        f'<details open><summary>🛣️ {title}</summary>'
+        f'<details open><summary>🛣️ {safe_title}</summary>'
         f'<div style="max-width:100%;overflow:auto;border:1px solid #ddd;'
-        f'border-radius:8px;padding:8px;background:#fafafa;margin:8px 0;">'
-        f"{svg}</div></details>"
+        f'border-radius:8px;padding:8px;background:#0b1220;margin:8px 0;">'
+        f'<img alt="{safe_title}" src="data:image/svg+xml;base64,{encoded}" '
+        f'style="display:block;width:100%;height:auto;" />'
+        f"</div></details>"
     )
 
 
@@ -768,6 +814,7 @@ async def chat_stream(
     thinking_chunks = 0
 
     _ev_gen = None
+    _event_task: asyncio.Task | None = None
     try:
         _ev_gen = stream_chat_turn_events(
             handle,
@@ -784,16 +831,16 @@ async def chat_stream(
         _pulse_label = "💭 正在推理"  # 可被 status 事件改写
 
         while True:
-            try:
-                # 等待 LLM 内容时用短超时，允许 yield 脉冲动画
-                timeout = _PULSE_INTERVAL if _waiting_for_llm else _LLM_EVENT_TIMEOUT
-                payload = await asyncio.wait_for(
-                    _ev_gen.__anext__(), timeout=timeout
-                )
-                _idle_seconds = 0.0  # 收到事件，重置
-            except StopAsyncIteration:
+            # 等待 LLM 内容时用短超时刷脉冲。不能 wait_for 取消 __anext__，
+            # 否则 ReAct 首轮非流式 tool_call 会被 3 秒脉冲掐断并卡死。
+            timeout = _PULSE_INTERVAL if _waiting_for_llm else _LLM_EVENT_TIMEOUT
+            if _event_task is None:
+                _event_task = asyncio.create_task(_ev_gen.__anext__())
+            state, payload = await poll_stream_task(_event_task, timeout)
+            if state == "stop":
+                _event_task = None
                 break
-            except asyncio.TimeoutError:
+            if state == "pending":
                 if _waiting_for_llm:
                     _idle_seconds += _PULSE_INTERVAL
                     # 嵌套 ReAct 工具状态可能只写在 ctx 队列里，脉冲时顺带刷出
@@ -824,6 +871,8 @@ async def chat_stream(
                     _format_retrieval_markdown(evidences_summary, memory_summary),
                 )
                 break
+            _event_task = None
+            _idle_seconds = 0.0  # 收到事件，重置
 
             event = json.loads(payload)
             etype = event.get("type")
@@ -861,6 +910,13 @@ async def chat_stream(
                     status_msg = "💭 准备完成，正在推理..."
                     _pulse_label = "💭 正在推理"
                 yield json.dumps({"type": "status", "text": status_msg}, ensure_ascii=False), ""
+            elif etype == "drawing":
+                # LangGraph 已产出 SVG，必须原样交给 on_chat 插图纸卡片。
+                # 后面的 status / delta / done 会由 on_chat 把图纸前缀拼回消息。
+                _waiting_for_llm = True
+                _idle_seconds = 0.0
+                _pulse_label = "🛣️ 道路图已生成"
+                yield _chat_stream_drawing_json(event), ""
             elif etype == "thinking":
                 _waiting_for_llm = False
                 if t_first_thinking is None:
@@ -908,6 +964,12 @@ async def chat_stream(
         t_done = time.perf_counter()
         yield accumulated + f"\n\n[错误] {exc}", _format_retrieval_markdown(evidences_summary, memory_summary)
     finally:
+        if _event_task is not None and not _event_task.done():
+            _event_task.cancel()
+            try:
+                await _event_task
+            except (asyncio.CancelledError, StopAsyncIteration, Exception):
+                pass
         if _ev_gen is not None:
             try:
                 await _ev_gen.aclose()
@@ -1092,7 +1154,9 @@ async def upload_and_index(
             profile = detect_rag_profile_for_path(file_path)
             if profile not in profile_cache:
                 config_path = resolve_rag_pipeline_config_path(CONFIG_DIR, profile=profile)
-                cfg = load_offline_config(CONFIG_DIR, config_path=config_path)
+                cfg = load_offline_config(
+                    CONFIG_DIR, config_path=config_path, profile=profile
+                )
                 ingest_port = build_offline_ingest_port(cfg)
                 index_service, chroma_dir = create_offline_index_service(
                     data_dir, cfg, config_dir=CONFIG_DIR, index_profile=IndexProfile.VECTOR_ONLY

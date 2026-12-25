@@ -74,7 +74,7 @@ python memory/query_memory.py --cold-archive backfill-cold-search --tenant t1
 python memory/query_memory.py --vector reindex --tenant t1
 ```
 
-生产配置见 `config/memory.production.example.yml`（PG、`enable_cold_archive: true`、`enable_session_vector_index: true`）。
+生产配置见 `config/memory.yml` 的 `profiles.production`（PG、`enable_cold_archive: true`、`enable_session_vector_index: true`）。
 
 ## Checkpointer
 

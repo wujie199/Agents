@@ -8,5 +8,7 @@ end_session: true
 require_health: true
 repeat: 1
 max_steps: 12
+# Chat 用例和 RAG 样本并发数。受 Chat API 租户 60 次/分钟限流约束，默认 4。
+concurrency: 4
 thresholds:
   latency_p95_ms: { max: 180000 }

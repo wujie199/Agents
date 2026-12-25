@@ -71,6 +71,12 @@ def _parse_args() -> argparse.Namespace:
         action="store_true",
         help="Run pipeline only, skip RAGAS metric scoring",
     )
+    parser.add_argument(
+        "--concurrency",
+        type=int,
+        default=4,
+        help="RAG pipeline sample concurrency (default: 4)",
+    )
     return parser.parse_args()
 
 
@@ -100,6 +106,7 @@ def main() -> int:
             config_dir=config_dir,
             data_dir=data_dir,
             skip_ragas=args.skip_ragas,
+            concurrency=max(1, int(args.concurrency or 1)),
         )
     )
 

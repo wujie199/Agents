@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""RAG YAML 加载：统一 config/rag.yml 及 profile 解析。"""
+"""RAG YAML 加载：统一 config/rag.yml 及内部 profiles。"""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ import yaml
 logger = logging.getLogger(__name__)
 
 RAG_PROFILES = frozenset({"faq", "contract", "general"})
+RAG_OVERLAY_PROFILES = RAG_PROFILES | frozenset({"production"})
 # 兼容旧名
 RAG_PIPELINE_PROFILES = RAG_PROFILES
 
@@ -36,27 +37,39 @@ def load_rag_base_yaml(config_dir: str | Path = "config") -> dict[str, Any]:
     return _read_yaml(rag_base_path(config_dir))
 
 
-def _resolve_profile_file(config_dir: Path, profile: str) -> Path:
+def infer_rag_profile_from_path(config_path: str | Path) -> Optional[str]:
+    """从旧文件名 rag.faq.yml / rag_pipeline.faq.yml 推断 profile。"""
+    name = Path(config_path).name.lower()
+    for prefix in (_NEW_PROFILE_PREFIX, _LEGACY_PROFILE_PREFIX):
+        if name.startswith(prefix) and name.endswith(".yml"):
+            key = name[len(prefix) : -4]
+            if key in RAG_OVERLAY_PROFILES:
+                return key
+    return None
+
+
+def _normalize_profile(profile: Optional[str]) -> Optional[str]:
+    if not profile:
+        return None
     key = profile.lower().strip()
-    if key not in RAG_PROFILES:
+    if key not in RAG_OVERLAY_PROFILES:
         raise ValueError(
-            f"未知 profile: {profile!r}，可选: {', '.join(sorted(RAG_PROFILES))}"
+            f"未知 profile: {profile!r}，可选: {', '.join(sorted(RAG_OVERLAY_PROFILES))}"
         )
-    for name in (f"rag.{key}.yml", f"rag_pipeline.{key}.yml"):
-        path = config_dir / name
-        if path.is_file():
-            return path
-    raise FileNotFoundError(f"profile 配置文件不存在: rag.{key}.yml")
+    return key
 
 
 def resolve_rag_config_path(
     config_dir: str = "config",
     profile: Optional[str] = None,
 ) -> str:
-    """解析 RAG YAML 路径：profile > RAG_CONFIG / RAG_PIPELINE_CONFIG > 默认 rag.yml。"""
+    """解析 RAG YAML 路径：profile 校验后仍返回 rag.yml；RAG_CONFIG 可覆盖。"""
     base = Path(config_dir)
     if profile:
-        return str(_resolve_profile_file(base, profile))
+        _normalize_profile(profile)
+        rag_path = base / "rag.yml"
+        if rag_path.is_file():
+            return str(rag_path)
 
     for env_key in ("RAG_CONFIG", "RAG_PIPELINE_CONFIG"):
         env_path = os.environ.get(env_key)
@@ -85,7 +98,7 @@ def merge_metadata_from_base(
     metadata_raw: dict[str, Any],
     base_raw: dict[str, Any],
 ) -> dict[str, Any]:
-    """profile 文件未内嵌 rules 时，从 rag.yml 继承 metadata.rules。"""
+    """profile 未内嵌 rules 时，从 rag.yml 继承 metadata.rules。"""
     merged = dict(metadata_raw)
     base_meta = dict(base_raw.get("metadata") or {})
     if not merged.get("rules") and base_meta.get("rules"):
@@ -102,11 +115,10 @@ def deep_merge_rag_config(
     """rag.yml 基座 + profile 增量：嵌套 dict 递归合并，标量/列表以 overlay 为准。"""
     result = dict(base)
     for key, overlay_val in overlay.items():
+        if key == "profiles":
+            continue
         base_val = result.get(key)
-        if (
-            isinstance(overlay_val, dict)
-            and isinstance(base_val, dict)
-        ):
+        if isinstance(overlay_val, dict) and isinstance(base_val, dict):
             result[key] = deep_merge_rag_config(base_val, overlay_val)
         else:
             result[key] = overlay_val
@@ -117,18 +129,56 @@ def _is_rag_base_document(path: Path) -> bool:
     return path.name in ("rag.yml", "rag_pipeline.yml")
 
 
+def apply_rag_profile(
+    raw: dict[str, Any],
+    profile: Optional[str],
+    *,
+    profiles_source: Optional[dict[str, Any]] = None,
+) -> dict[str, Any]:
+    key = _normalize_profile(profile) if profile else None
+    if not key:
+        merged = dict(raw)
+        merged.pop("profiles", None)
+        return merged
+    source = profiles_source if profiles_source is not None else raw
+    profiles = source.get("profiles") or raw.get("profiles") or {}
+    overlay = profiles.get(key)
+    if not isinstance(overlay, dict):
+        raise FileNotFoundError(f"profile 配置不存在: rag.yml profiles.{key}")
+    merged = deep_merge_rag_config(raw, overlay)
+    merged.pop("profiles", None)
+    return merged
+
+
 def load_rag_yaml_document(
     config_path: str | Path,
     *,
     config_dir: str = "config",
+    profile: Optional[str] = None,
 ) -> dict[str, Any]:
-    """加载 RAG 配置：profile/示例外层文件与 config/rag.yml 深合并。"""
+    """加载 RAG 配置：基座 + 内部 profile；兼容旧拆分文件。"""
     path = Path(config_path)
     raw = _read_yaml(path)
     base_raw = load_rag_base_yaml(config_dir)
+    legacy_profile = infer_rag_profile_from_path(path)
+
+    if not raw and legacy_profile:
+        logger.warning(
+            "配置文件 %s 已废弃，改用 config/rag.yml profiles.%s",
+            path.name,
+            legacy_profile,
+        )
+        raw = dict(base_raw)
+
     if _is_rag_base_document(path) or not base_raw:
-        return raw
-    return deep_merge_rag_config(base_raw, raw)
+        merged = dict(raw or base_raw)
+    elif raw:
+        merged = deep_merge_rag_config(base_raw, raw)
+    else:
+        merged = dict(base_raw)
+
+    overlay_key = profile or legacy_profile or os.environ.get("RAG_PROFILE")
+    return apply_rag_profile(merged, overlay_key, profiles_source=base_raw or merged)
 
 
 def load_rag_eval_section(config_dir: str | Path = "config") -> dict[str, Any]:

@@ -110,6 +110,7 @@ async def run_chat_turn(
         cfg,
         rag_evidence_hit=rag_hit,
         force_direct=bool((ctx.extra or {}).get("force_direct_llm")),
+        task_kind=str((ctx.extra or {}).get("task_kind") or "simple"),
     )
     if use_direct:
         assistant_text = await invoke_direct_llm(ctx, lc_messages, cfg)

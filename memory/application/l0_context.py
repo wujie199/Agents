@@ -20,7 +20,7 @@ from agents.observability.graph_metrics import record_l0_compress_triggered
 _logger = logging.getLogger(__name__)
 
 _L0_STATE_KEY = "_l0_context_state"
-_SUMMARY_MARKER = "[Context Summary"
+_SUMMARY_MARKERS = ("[CONTEXT COMPACTION", "[Context Summary")
 
 
 def _extra(ctx: RunContext) -> dict:
@@ -104,6 +104,20 @@ def clear_l0_state(ctx: RunContext) -> None:
     extra.pop(_L0_STATE_KEY, None)
 
 
+def cleanup_l0_session(ctx: RunContext) -> None:
+    """会话结束时丢掉 L0 摘要、尾部和压缩器会话态。"""
+    clear_l0_state(ctx)
+    extra = _extra(ctx)
+    extra.pop("_l0_compress_count", None)
+    extra.pop("_l0_session_split", None)
+    extra.pop("_l0_compression_continuation", None)
+    comp = get_context_compressor(ctx)
+    if comp is not None:
+        reset = getattr(comp, "reset_session_state", None)
+        if callable(reset):
+            reset()
+
+
 def get_l0_state(ctx: RunContext) -> Optional[dict[str, Any]]:
     state = _extra(ctx).get(_L0_STATE_KEY)
     return state if isinstance(state, dict) else None
@@ -117,7 +131,7 @@ def _split_summary_and_tail(messages: List[dict]) -> tuple[Optional[dict], List[
     idx = 0
     while idx < len(messages) and messages[idx].get("role") == "system":
         content = str(messages[idx].get("content") or "")
-        if _SUMMARY_MARKER in content:
+        if any(marker in content for marker in _SUMMARY_MARKERS):
             summary = messages[idx]
             return summary, list(messages[idx + 1 :])
         idx += 1
@@ -156,12 +170,22 @@ def apply_l0_to_turn_messages(
     if current_user is None:
         return messages
 
+    from agents.prompts.prompt_builder import is_turn_evidence_message
+
+    turn_evidence = None
+    if len(messages) >= 2 and is_turn_evidence_message(messages[-2]):
+        turn_evidence = messages[-2]
+
     summary_msg = state.get("summary_message")
-    tail = state.get("tail_messages") or []
+    tail = [
+        m for m in (state.get("tail_messages") or []) if not is_turn_evidence_message(m)
+    ]
     rebuilt: List[dict] = [system_msg]
     if summary_msg:
         rebuilt.append(dict(summary_msg))
     rebuilt.extend(dict(m) for m in tail)
+    if turn_evidence is not None:
+        rebuilt.append(dict(turn_evidence))
     rebuilt.append(dict(current_user))
     return rebuilt
 
@@ -174,6 +198,9 @@ def _store_l0_state(
     result: Any,
 ) -> None:
     summary_msg, tail = _split_summary_and_tail(compressed)
+    from agents.prompts.prompt_builder import is_turn_evidence_message
+
+    tail = [m for m in tail if not is_turn_evidence_message(m)]
     _extra(ctx)[_L0_STATE_KEY] = {
         "memory_snapshot_hash": memory_snapshot_hash,
         "summary_message": summary_msg,
@@ -253,12 +280,19 @@ async def maybe_compress_turn_context(
     if mgr is not None:
         provider_context = await mgr.collect_pre_compress(messages, ctx.request)
 
+    state = get_l0_state(ctx) or {}
+    previous_summary = ""
+    summary_msg = state.get("summary_message")
+    if isinstance(summary_msg, dict):
+        previous_summary = str(summary_msg.get("content") or "")
+
     result = await compressor.maybe_compress(
         messages,
         ctx.request,
         window,
         prompt_tokens=usage_tokens,
         provider_context=provider_context,
+        previous_summary=previous_summary,
     )
 
     if result.savings_pct > 0 and result.compressed_messages is not messages:
@@ -298,3 +332,78 @@ async def maybe_compress_turn_context(
         return result.compressed_messages
 
     return messages
+
+
+async def maybe_precheck_l0_context(
+    ctx: RunContext,
+    messages: List[dict],
+    *,
+    chat_cfg: Optional[ChatAgentConfig] = None,
+    memory_snapshot_hash: str = "",
+    model_window: Optional[int] = None,
+) -> List[dict]:
+    """入模前 85% 粗检：超线则强制压缩，并把结果用于本轮。"""
+    if not messages or not is_l0_enabled(ctx, chat_cfg):
+        return messages
+
+    compressor = get_context_compressor(ctx)
+    if compressor is None:
+        return messages
+
+    cfg = _effective_compressor_config(ctx, compressor, chat_cfg)
+    if model_window is None or model_window <= 0:
+        if chat_cfg is not None or getattr(ctx, "models", None) is not None:
+            model_window = resolve_model_window_tokens(ctx, chat_cfg)
+        else:
+            model_window = cfg.context_window_tokens
+    window = compressor.resolve_model_window(model_window)
+    from memory.adapters.context_compressor import _estimate_messages_tokens
+
+    estimated = _estimate_messages_tokens(messages)
+    precheck = int(window * cfg.precheck_pct)
+    if window <= 0 or estimated < precheck:
+        return messages
+
+    compressed = await maybe_compress_turn_context(
+        ctx,
+        messages,
+        chat_cfg=chat_cfg,
+        memory_snapshot_hash=memory_snapshot_hash,
+        model_window=window,
+        prompt_tokens=estimated,
+    )
+    if compressed is messages:
+        # 暂停或反抖动后仍可能超线，再强制走一次（85% 网关优先于暂停）
+        state = get_l0_state(ctx) or {}
+        previous_summary = ""
+        summary_msg = state.get("summary_message")
+        if isinstance(summary_msg, dict):
+            previous_summary = str(summary_msg.get("content") or "")
+        provider_context = ""
+        from memory.application.l4_context import get_memory_manager
+
+        mgr = get_memory_manager(ctx)
+        if mgr is not None:
+            provider_context = await mgr.collect_pre_compress(messages, ctx.request)
+        result = await compressor.maybe_compress(
+            messages,
+            ctx.request,
+            window,
+            prompt_tokens=estimated,
+            provider_context=provider_context,
+            previous_summary=previous_summary,
+            force=True,
+        )
+        if result.savings_pct > 0 and result.compressed_messages is not messages:
+            record_l0_compress_triggered(ctx)
+            _store_l0_state(
+                ctx,
+                result.compressed_messages,
+                memory_snapshot_hash=memory_snapshot_hash,
+                result=result,
+            )
+            extra = _extra(ctx)
+            extra["_l0_compress_count"] = int(extra.get("_l0_compress_count") or 0) + 1
+            return result.compressed_messages
+        return messages
+    return compressed

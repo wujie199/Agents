@@ -34,7 +34,7 @@ python memory/query_memory.py purge-tenant-l3 --tenant tenant1
 
 ## 配置（`config/memory.yml`）
 
-dev 默认已开启 skill 自动草稿；生产可用 `MEMORY_CONFIG=config/memory.production.example.yml` 覆盖。
+dev 默认已开启 skill 自动草稿；生产可用 `MEMORY_PROFILE=production` 覆盖。
 
 ```yaml
 skills_meta_dir: skills/meta

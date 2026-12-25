@@ -8,10 +8,12 @@ from orchestration.chat.chat_config import ChatAgentConfig
 from agents.context_builder import (
     _collect_recent_user_messages,
     compress_history_for_knowledge,
+    is_chitchat_query,
     is_cross_session_recall,
     is_meta_recall_query,
     is_name_intro_query,
     is_recall_query,
+    is_skill_query,
     is_recall_stored_fact_query,
     is_vague_query,
     prefetch_session_recall,
@@ -31,6 +33,13 @@ def test_should_run_rag_gates_greeting():
     assert not should_run_rag("你能做什么", cfg)
     assert should_run_rag("如何选择扫地机器人", cfg)
     assert should_run_rag("介绍一下道路平面设计", cfg)
+    assert not should_run_rag("谢谢你", cfg)
+    assert is_chitchat_query("谢谢你")
+    assert is_chitchat_query("你好呀")
+    assert is_chitchat_query("早上好")
+    assert is_chitchat_query("嗨")
+    assert is_chitchat_query("谢谢哈")
+    assert is_chitchat_query("你会啥")
 
 
 def test_is_vague_query():
@@ -42,6 +51,8 @@ def test_is_vague_query():
     assert not is_vague_query("介绍一下道路平面设计")
     assert not is_vague_query("拖布多久更换")
     assert not is_vague_query("问过哪些问题")
+    assert not is_vague_query("故障代码E1")
+    assert is_vague_query("型号")
 
 
 def test_should_run_rag_gates_vague():
@@ -61,6 +72,10 @@ def test_is_recall_query():
     assert is_recall_query("之前问过你什么问题")
     assert is_recall_query("问过哪些问题")
     assert not is_recall_query("今天天气怎么样")
+    assert is_recall_query("别的会话里尘盒怎么清理")
+    assert is_recall_query("你记得我希望怎样回复吗")
+    assert is_recall_query("刚刚聊啥了")
+    assert is_recall_query("上回问的那个")
 
 
 def test_is_meta_recall_query():
@@ -70,6 +85,13 @@ def test_is_meta_recall_query():
     assert not is_meta_recall_query("上次说的清洁方案怎么样了")
     assert not is_meta_recall_query("之前说过什么品牌")
     assert not is_meta_recall_query("如何选择扫地机器人")
+    assert is_meta_recall_query("我刚才问了什么")
+    assert is_skill_query("现在能画哪些道路类型？")
+    assert is_skill_query("帮我画条直路")
+    assert is_skill_query("能画啥路啊")
+    assert not is_skill_query("这个机器人有哪些智能技能")
+    assert not is_skill_query("如何用工具拆尘盒")
+    assert not is_skill_query("上次画的那个环岛怎么样了")
 
 
 def test_collect_recent_user_messages_dedupes():

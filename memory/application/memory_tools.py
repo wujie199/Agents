@@ -35,8 +35,8 @@ def build_memory_tools(
 ) -> List[StructuredTool]:
     tools: List[StructuredTool] = []
 
-    # 主路径 A：外搜固定在 prepare 预取，不把 web_search 交给行动层
-    bind_web_tool = False
+    # 简单任务仍在 prepare 预取；复杂任务由 ReAct 自己调用检索工具
+    bind_web_tool = True
     if bind_web_tool:
 
         async def web_search(query: str, max_results: int = 5) -> str:
@@ -55,11 +55,34 @@ def build_memory_tools(
                 name="web_search",
                 description=(
                     "用 DuckDuckGo/Yandex 搜索公开互联网。"
-                    "仅在行动层需要库外/时效信息且上下文无【联网检索】预取时调用。"
+                    "复杂任务在知识库不够时调用；简单问答若上下文已有预取结果则不必再调。"
                     "不用于检索本会话历史（用 session_search）。"
                 ),
             )
         )
+
+    async def rag_search(query: str) -> str:
+        """检索知识库，返回与问题相关的片段。"""
+        from agents.prompts.prompt_builder import format_evidence_bundle
+        from orchestration.chat.chat_nodes import retrieve_rag_bundle
+
+        bundle = await retrieve_rag_bundle(ctx, query)
+        text = format_evidence_bundle(bundle, max_chars=4000, max_items=5)
+        if not text.strip():
+            return "知识库未找到与问题相关的可靠片段。"
+        return text
+
+    tools.append(
+        StructuredTool.from_function(
+            coroutine=rag_search,
+            name="rag_search",
+            description=(
+                "检索内部知识库，返回相关文档片段。"
+                "复杂任务需要资料、规范或产品事实时先调用。"
+                "不要用它搜索聊天记录或公开网页。"
+            ),
+        )
+    )
 
     if True:
 

@@ -10,6 +10,7 @@ runner_config:
   sample_limit: 50
   profile: dev
   skip_ragas: false
+  concurrency: 4
 gate:
   min_pass_rate: 0.8
   blocker_must_pass: true

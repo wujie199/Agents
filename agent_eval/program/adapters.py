@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import os
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
+from unittest.mock import patch
 
 import yaml
 
@@ -110,9 +113,15 @@ def run_component_suite(
     *,
     run_id: str,
     tenant_id: str,
+    concurrency: int = 1,
 ) -> tuple[list[dict[str, Any]], list[CaseScore], dict[str, Any]]:
     if suite.runner == "rag_eval":
-        return run_rag_suite(suite, run_id=run_id, tenant_id=tenant_id)
+        return run_rag_suite(
+            suite,
+            run_id=run_id,
+            tenant_id=tenant_id,
+            concurrency=concurrency,
+        )
     if suite.runner == "memory_eval":
         return run_memory_suite(suite, run_id=run_id)
     if suite.runner == "routing":
@@ -125,6 +134,7 @@ def run_rag_suite(
     *,
     run_id: str,
     tenant_id: str,
+    concurrency: int = 1,
 ) -> tuple[list[dict[str, Any]], list[CaseScore], dict[str, Any]]:
     from knowledge.torch_preload import preload_torch_for_windows
 
@@ -135,6 +145,7 @@ def run_rag_suite(
     dataset = resolve_repo_path(str(cfg.get("dataset") or "agent_eval/datasets/golden/rag/test_docs_merged.jsonl"))
     sample_limit = int(cfg.get("sample_limit") or 0) or None
     skip_ragas = bool(cfg.get("skip_ragas", False))
+    rag_concurrency = max(1, int(concurrency or cfg.get("concurrency") or 1))
     result = asyncio.run(
         run_rag_eval(
             profile=str(cfg.get("profile") or "dev"),  # type: ignore[arg-type]
@@ -146,6 +157,7 @@ def run_rag_suite(
             data_dir=str(REPO_ROOT / "var" / "data"),
             skip_ragas=skip_ragas,
             tenant_id=tenant_id or None,
+            concurrency=rag_concurrency,
         )
     )
     summary = result.get("summary") or {}
@@ -470,15 +482,309 @@ def _routing_checks(
             "expect_session_search",
             "expect_scope",
             "expect_intent_source",
+            "expect_skill",
+            "expect_l4",
+            "expect_ambiguous",
         ):
             if key in scenario:
                 checks[key] = scenario[key]
     return checks
 
 
+def ensure_local_env(repo_root: Path | None = None) -> None:
+    """把仓库 .env 补进当前进程，已存在的环境变量不覆盖。"""
+    env_path = (repo_root or REPO_ROOT) / ".env"
+    if not env_path.is_file():
+        return
+    for raw in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        if key and key not in os.environ:
+            os.environ[key] = value.strip().strip('"').strip("'")
+
+
+def _routing_clarify_queries(cfg_data: dict[str, Any]) -> list[str]:
+    if "clarify_queries" in cfg_data:
+        return [str(item) for item in (cfg_data.get("clarify_queries") or [])]
+    return ["帮我查一下", "查一下"]
+
+
+def _layer_invoked(layer: str, source: str) -> bool:
+    text = str(source or "")
+    if layer == "laya":
+        return text.startswith("laya:") or text.startswith("regex:laya_rejected:")
+    if layer == "llm":
+        return text.startswith("llm:") or text.startswith("regex:llm_rejected:")
+    return False
+
+
+@contextmanager
+def _capture_layer_model(layer: str) -> Iterator[dict[str, Any]]:
+    """记录本层第一次真实调用的原始标签，避免评测再打一遍模型。"""
+    recorded: dict[str, Any] = {"intent": "", "confidence": 0.0, "called": False}
+    if layer == "laya":
+        import agents.roles.laya_router as laya_mod
+
+        original = laya_mod.classify_intent_laya
+
+        def wrapped(query: str, cfg: Any, *args: Any, **kwargs: Any) -> Any:
+            intent, confidence, raw = original(query, cfg, *args, **kwargs)
+            recorded["called"] = True
+            recorded["intent"] = str(intent or "")
+            recorded["confidence"] = float(confidence or 0.0)
+            return intent, confidence, raw
+
+        with patch.object(laya_mod, "classify_intent_laya", wrapped):
+            yield recorded
+        return
+    if layer == "llm":
+        import agents.prompts.retrieval_llm as llm_mod
+
+        original = llm_mod.classify_intent_llm
+
+        async def wrapped(query: str, cfg: Any, models: Any, *args: Any, **kwargs: Any) -> Any:
+            intent, confidence = await original(query, cfg, models, *args, **kwargs)
+            recorded["called"] = True
+            recorded["intent"] = str(intent or "")
+            recorded["confidence"] = float(confidence or 0.0)
+            return intent, confidence
+
+        with patch.object(llm_mod, "classify_intent_llm", wrapped):
+            yield recorded
+        return
+    yield recorded
+
+
+def _load_router_models() -> Any:
+    ensure_local_env()
+    from infra.model.config_path import resolve_models_config
+    from infra.model.registry import ModelRegistry
+
+    return ModelRegistry(config_path=resolve_models_config("config"))
+
+
+async def _run_routing_layer_suite(
+    suite: SuiteSpec,
+    layer: str,
+) -> tuple[list[dict[str, Any]], list[CaseScore], dict[str, Any]]:
+    from agents.roles.retrieval_router import (
+        build_retrieval_plan_async,
+        is_ambiguous_for_llm_router,
+        resolve_intent,
+        validate_llm_intent,
+    )
+    from orchestration.chat.chat_config import ChatAgentConfig
+
+    cfg_data = suite.runner_config or {}
+    fixture = resolve_repo_path(
+        str(cfg_data.get("fixture") or f"agent_eval/datasets/golden/routing/routing_{layer}.yml")
+    )
+    payload = yaml.safe_load(fixture.read_text(encoding="utf-8")) or {}
+    scenarios = list(payload.get("scenarios") or [])
+    chat_cfg = ChatAgentConfig(
+        retrieval_orchestration=True,
+        session_search_prefetch=True,
+        knowledge_session_search=True,
+        enable_rag=True,
+        meta_recall_recent_list=True,
+        recall_rag_fusion=True,
+        retrieval_laya_router=layer == "laya",
+        retrieval_llm_router=layer == "llm",
+        retrieval_laya_confidence_min=0.6,
+        retrieval_router_confidence_min=0.6,
+    )
+    models = _load_router_models() if layer == "llm" else None
+    if layer == "llm" and not os.environ.get("GLODON_API_KEY"):
+        raise RuntimeError("LLM 路由评测需要 GLODON_API_KEY")
+
+    rows: list[dict[str, Any]] = []
+    scores: list[CaseScore] = []
+    intent_total = intent_hit = 0
+    invoke_total = invoke_hit = 0
+    guard_total = guard_hit = 0
+    model_total = model_hit = 0
+
+    for scenario in scenarios:
+        case_id = str(scenario.get("id") or f"{layer}_{len(rows)+1}")
+        query = str(scenario.get("query") or "")
+        reasons: list[str] = []
+        regex_intent, regex_source = resolve_intent(query, chat_cfg)
+        with _capture_layer_model(layer) as recorded_model:
+            plan = await build_retrieval_plan_async(
+                query,
+                chat_cfg,
+                enable_rag=True,
+                models=models,
+                ctx=None,
+            )
+        intent = str(plan.intent)
+        source = str(plan.intent_source or "")
+        invoked = _layer_invoked(layer, source) or bool(recorded_model.get("called"))
+        intent_ok = True
+        invoke_ok = True
+        guard_ok = True
+        model_intent = ""
+        model_confidence = 0.0
+        model_ok = True
+        if invoked and "expect_intent" in scenario:
+            model_intent = str(recorded_model.get("intent") or "")
+            model_confidence = float(recorded_model.get("confidence") or 0.0)
+            model_total += 1
+            model_ok = bool(model_intent) and model_intent == scenario["expect_intent"]
+            if model_ok:
+                model_hit += 1
+
+        if scenario.get("expect_ambiguous") is True and not is_ambiguous_for_llm_router(query, chat_cfg):
+            reasons.append("未识别为歧义问句")
+        if "expect_intent" in scenario:
+            intent_total += 1
+            intent_ok = intent == scenario["expect_intent"]
+            if intent_ok:
+                intent_hit += 1
+            else:
+                reasons.append(f"intent {intent} != {scenario['expect_intent']}")
+        if expected_source := scenario.get("expect_intent_source"):
+            if source != expected_source:
+                reasons.append(f"intent_source {source} != {expected_source}")
+        invoke_key = "expect_laya_invoked" if layer == "laya" else "expect_llm_invoked"
+        if invoke_key in scenario:
+            invoke_total += 1
+            expected_invoked = bool(scenario[invoke_key])
+            invoke_ok = invoked is expected_invoked
+            if invoke_ok:
+                invoke_hit += 1
+            else:
+                reasons.append(
+                    f"{layer} 调用期望 {expected_invoked}，实际 {invoked} source={source}"
+                )
+        if scenario.get("expect_laya_accepted") is True and not source.startswith("laya:"):
+            reasons.append(f"期望采纳 Laya，实际 source={source}")
+        if scenario.get("expect_laya_accepted") is False and source.startswith("laya:"):
+            reasons.append(f"期望拒绝 Laya，实际 source={source}")
+        if scenario.get("expect_guardrail") is True:
+            guard_total += 1
+            if source.startswith("llm:"):
+                guard_ok = validate_llm_intent(query, chat_cfg, intent)
+            elif source.startswith("regex:llm_rejected:"):
+                guard_ok = intent == regex_intent and not source.endswith(":0.00")
+            else:
+                guard_ok = False
+            if guard_ok:
+                guard_hit += 1
+            else:
+                reasons.append(f"LLM guardrail 未生效 source={source} intent={intent}")
+        if regex_source == "hard_rule" and invoked:
+            reasons.append("硬规则命中后仍调用了后续路由层")
+
+        passed = not reasons
+        dummy = CaseSpec(
+            id=case_id,
+            title=query or case_id,
+            tags=("component", "routing", layer),
+            blocker=False,
+            turns=(),
+            expect={"nonempty": False},
+            component="routing",
+            scenario=f"routing_{layer}",
+        )
+        checks = _routing_checks(
+            query,
+            intent=intent,
+            source=source,
+            plan=plan,
+            scenario=scenario,
+        )
+        checks["regex_intent"] = regex_intent
+        checks["layer"] = layer
+        checks["layer_invoked"] = invoked
+        checks["model_intent"] = model_intent
+        checks["model_confidence"] = model_confidence
+        row_metrics = {
+            "intent_ok": 1.0 if intent_ok else 0.0,
+            "layer_invoke_ok": 1.0 if invoke_ok else 0.0,
+            "guardrail_ok": 1.0 if guard_ok else 0.0,
+            "model_ok": 1.0 if model_ok else 0.0,
+        }
+        score = score_job_case(
+            dummy,
+            passed=passed,
+            reasons=reasons,
+            checks=checks,
+            metrics=row_metrics,
+        )
+        rows.append(
+            {
+                "id": case_id,
+                "title": query or case_id,
+                "component": "routing",
+                "scenario": f"routing_{layer}",
+                "tags": ["component", "routing", layer],
+                "blocker": False,
+                "passed": passed,
+                "reasons": reasons,
+                "checks": checks,
+                "metrics": row_metrics,
+                "latency_ms": 0.0,
+                "assistant_preview": query,
+                "trace_id": "",
+                "session_id": "",
+                "retrieval_intent": intent,
+            }
+        )
+        scores.append(score)
+
+    metrics = {
+        "intent_accuracy": (intent_hit / intent_total) if intent_total else 1.0,
+        "layer_invoke_accuracy": (invoke_hit / invoke_total) if invoke_total else 1.0,
+        "guardrail_accuracy": (guard_hit / guard_total) if guard_total else 1.0,
+        "model_accuracy": (model_hit / model_total) if model_total else 1.0,
+        "pass_rate": (sum(1 for item in scores if item.passed) / len(scores)) if scores else 0.0,
+        "total": len(scores),
+        "intent_total": intent_total,
+        "layer_invoke_total": invoke_total,
+        "guardrail_total": guard_total,
+        "model_total": model_total,
+        "layer": layer,
+    }
+    job_case = suite.cases[0]
+    job_passed = bool(rows)
+    job_reasons = [] if job_passed else [f"{layer} 路由评测没有产出样本"]
+    scores.append(
+        score_job_case(job_case, passed=job_passed, reasons=job_reasons, metrics=metrics)
+    )
+    rows.append(
+        {
+            "id": job_case.id,
+            "title": job_case.title,
+            "component": "routing",
+            "scenario": job_case.scenario,
+            "tags": list(job_case.tags),
+            "blocker": job_case.blocker,
+            "passed": job_passed,
+            "reasons": job_reasons,
+            "checks": {"total": metrics["total"], "layer": layer},
+            "metrics": metrics,
+            "latency_ms": 0.0,
+            "assistant_preview": "",
+            "trace_id": "",
+            "session_id": "",
+        }
+    )
+    metrics["pass_rate"] = (
+        sum(1 for item in scores if item.passed) / len(scores) if scores else 0.0
+    )
+    return rows, scores, metrics
+
+
 def run_routing_suite(
     suite: SuiteSpec,
 ) -> tuple[list[dict[str, Any]], list[CaseScore], dict[str, Any]]:
+    layer = str((suite.runner_config or {}).get("layer") or "rules").strip().lower()
+    if layer in {"laya", "llm"}:
+        return asyncio.run(_run_routing_layer_suite(suite, layer))
     from agents.context_builder import resolve_recall_scope
     from agents.roles.retrieval_router import (
         build_retrieval_plan,
@@ -491,7 +797,7 @@ def run_routing_suite(
     fixture = resolve_repo_path(str(cfg_data.get("fixture") or "agent_eval/datasets/golden/routing/routing_golden.yml"))
     payload = yaml.safe_load(fixture.read_text(encoding="utf-8")) or {}
     scenarios = list(payload.get("scenarios") or [])
-    extra_clarify = list(cfg_data.get("clarify_queries") or ["帮我查一下", "查一下"])
+    extra_clarify = _routing_clarify_queries(cfg_data)
 
     chat_cfg = ChatAgentConfig(
         retrieval_orchestration=True,
@@ -527,6 +833,8 @@ def run_routing_suite(
             plan_rag = None
         else:
             intent, source = resolve_intent(query, chat_cfg)
+            if scenario.get("expect_ambiguous") is True and not is_ambiguous_for_llm_router(query, chat_cfg):
+                reasons.append("未识别为歧义问句")
             if "expect_intent" in scenario:
                 intent_total += 1
                 intent_ok = intent == scenario["expect_intent"]
@@ -547,8 +855,20 @@ def run_routing_suite(
                     reasons.append(
                         f"recall_strategy {plan.recall_strategy} != {expected_strategy}"
                     )
-            if scenario.get("expect_session_search") is True and not plan.run_session_search:
-                reasons.append("期望 session_search 但未开启")
+            if "expect_session_search" in scenario:
+                expected_session = bool(scenario["expect_session_search"])
+                if bool(plan.run_session_search) != expected_session:
+                    reasons.append(
+                        f"session_search 期望 {expected_session}，实际 {bool(plan.run_session_search)}"
+                    )
+            if "expect_skill" in scenario and bool(plan.run_skill) != bool(scenario["expect_skill"]):
+                reasons.append(
+                    f"run_skill 期望 {bool(scenario['expect_skill'])}，实际 {bool(plan.run_skill)}"
+                )
+            if "expect_l4" in scenario and bool(plan.run_l4) != bool(scenario["expect_l4"]):
+                reasons.append(
+                    f"run_l4 期望 {bool(scenario['expect_l4'])}，实际 {bool(plan.run_l4)}"
+                )
             if "expect_rag" in scenario:
                 rag_total += 1
                 rag_ok = bool(plan.run_rag) == bool(scenario["expect_rag"])

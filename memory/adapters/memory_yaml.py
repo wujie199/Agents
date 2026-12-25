@@ -23,7 +23,7 @@ MEMORY_SECTIONS = (
     "cold_archive",
 )
 
-MEMORY_PROFILES = frozenset({"vector", "cold", "skills", "l4_http"})
+MEMORY_PROFILES = frozenset({"vector", "cold", "skills", "l4_http", "production"})
 
 _FLAT_MARKERS = frozenset(
     {
@@ -113,20 +113,15 @@ def resolve_memory_config_path(
     *,
     profile: str = "dev",
 ) -> str:
-    """解析记忆配置文件路径（尊重 MEMORY_CONFIG / production 默认）。"""
+    """解析记忆配置文件路径（尊重 MEMORY_CONFIG；production 仍读 memory.yml）。"""
     env_path = os.environ.get("MEMORY_CONFIG")
     if env_path:
         return env_path
     base = Path(config_dir)
-    if profile == "production":
-        for name in ("memory.production.yml", "memory.production.example.yml"):
-            candidate = base / name
-            if candidate.is_file():
-                return str(candidate)
-    legacy = base / "memory.dev-vector.example.yml"
     rag_style = base / "memory.yml"
     if rag_style.is_file():
         return str(rag_style)
+    legacy = base / "memory.dev-vector.example.yml"
     if legacy.is_file():
         return str(legacy)
     return str(rag_style)
@@ -142,12 +137,14 @@ def load_memory_yaml_document(
     path = Path(config_path)
     raw = _read_yaml(path)
 
-    # 若指向已删除的 dev example，尝试从 base + profile 恢复
+    # 若指向已删除的 example，尝试从 base + profile 恢复
     legacy_profile_map = {
         "memory.dev-vector.example.yml": "vector",
         "memory.dev-cold.example.yml": "cold",
         "memory.dev-skills.example.yml": "skills",
         "memory.dev-l4-http.example.yml": "l4_http",
+        "memory.production.yml": "production",
+        "memory.production.example.yml": "production",
     }
     if not raw and path.name in legacy_profile_map:
         logger.warning(

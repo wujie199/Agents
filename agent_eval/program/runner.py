@@ -6,9 +6,10 @@ import os
 import time
 import uuid
 from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import replace
 from datetime import datetime, timezone
-from threading import Event
+from threading import Event, Lock
 from typing import Any
 
 from agent_eval.program.adapters import run_component_suite, validate_runner_inputs
@@ -55,6 +56,14 @@ def _apply_repeat_override(gate: GateSpec, repeat_override: int | None) -> GateS
     return replace(gate, repeat=max(1, int(repeat_override)))
 
 
+def _apply_concurrency_override(
+    gate: GateSpec, concurrency_override: int | None
+) -> GateSpec:
+    if concurrency_override is None:
+        return gate
+    return replace(gate, concurrency=max(1, int(concurrency_override)))
+
+
 def _routing_brief(row: dict[str, Any] | None) -> str:
     if not row:
         return ""
@@ -91,6 +100,7 @@ def run_suite(
     on_event: ProgressFn | None = None,
     cancel_event: Event | None = None,
     repeat_override: int | None = None,
+    concurrency_override: int | None = None,
 ) -> dict[str, Any]:
     if suite_name and suite_name.replace("\\", "/") in {
         "release",
@@ -101,7 +111,10 @@ def run_suite(
         gate_path = gate_path or "gates/release.yaml"
         suite_name = None
 
-    gate = _apply_repeat_override(load_gate(gate_path), repeat_override)
+    gate = _apply_concurrency_override(
+        _apply_repeat_override(load_gate(gate_path), repeat_override),
+        concurrency_override,
+    )
     resolved_run_id = run_id or datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     resolved_base = (base_url or gate.base_url).rstrip("/")
     key = api_key if api_key is not None else os.environ.get("CHAT_API_KEY")
@@ -147,14 +160,20 @@ def run_selected_suites(
     on_event: ProgressFn | None = None,
     cancel_event: Event | None = None,
     repeat_override: int | None = None,
+    concurrency_override: int | None = None,
 ) -> dict[str, Any]:
     resolved_names = [str(item).replace("\\", "/").strip() for item in suite_names if str(item).strip()]
     if not resolved_names:
         raise ValueError("请至少选择一个组件或场景")
 
-    resolved_gate = gate or _apply_repeat_override(load_gate(gate_path), repeat_override)
+    resolved_gate = gate or _apply_concurrency_override(
+        _apply_repeat_override(load_gate(gate_path), repeat_override),
+        concurrency_override,
+    )
     if gate is not None and repeat_override is not None:
         resolved_gate = _apply_repeat_override(gate, repeat_override)
+    if gate is not None and concurrency_override is not None:
+        resolved_gate = _apply_concurrency_override(resolved_gate, concurrency_override)
     resolved_run_id = run_id or datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     resolved_base = (base_url or resolved_gate.base_url).rstrip("/")
     key = api_key if api_key is not None else os.environ.get("CHAT_API_KEY")
@@ -465,6 +484,7 @@ def _run_one_suite(
             suite,
             run_id=run_id,
             tenant_id=gate.tenant_id,
+            concurrency=gate.concurrency,
         )
         _check_cancel(cancel_event)
         for index, score in enumerate(scores, start=1):
@@ -561,6 +581,85 @@ def _maybe_health(gate: GateSpec, base_url: str, api_key: str | None) -> None:
         )
 
 
+def _run_chat_case_job(
+    client: ChatApiClient,
+    case: CaseSpec,
+    *,
+    gate: GateSpec,
+    run_id: str,
+    index: int,
+    total: int,
+    suite_name: str,
+    on_event: ProgressFn | None,
+    cancel_event: Event | None,
+    io_lock: Lock,
+) -> tuple[int, dict[str, Any], CaseScore]:
+    _check_cancel(cancel_event)
+    with io_lock:
+        _emit(
+            on_event,
+            {
+                "type": "case_started",
+                "run_id": run_id,
+                "suite": suite_name,
+                "case_id": case.id,
+                "title": case.title,
+                "index": index,
+                "total": total,
+                "message": f"[{index}/{total}] 正在跑 {case.id} {case.title}",
+            },
+        )
+    repeats = max(1, int(case.repeat or gate.repeat or 1))
+    repeat_rows: list[dict[str, Any]] = []
+    repeat_scores: list[CaseScore] = []
+    for repeat_index in range(1, repeats + 1):
+        _check_cancel(cancel_event)
+        row, score = _run_case(
+            client,
+            case,
+            gate=gate,
+            run_id=f"{run_id}-r{repeat_index}" if repeats > 1 else run_id,
+            index=index,
+        )
+        row["repeat_index"] = repeat_index
+        repeat_rows.append(row)
+        repeat_scores.append(score)
+    row, score = _collapse_repeats(case, repeat_rows, repeat_scores)
+    mark = "PASS" if score.passed else "FAIL"
+    with io_lock:
+        print(
+            f"[{index}/{total}] {mark} {case.id} "
+            f"{row['latency_ms']:.0f}ms repeats={repeats} trace={row['trace_id']}"
+            + (f" reason={'; '.join(score.reasons)}" if score.reasons else ""),
+            flush=True,
+        )
+        _emit(
+            on_event,
+            {
+                "type": "case_finished",
+                "run_id": run_id,
+                "suite": suite_name,
+                "case_id": case.id,
+                "title": case.title,
+                "passed": score.passed,
+                "index": index,
+                "total": total,
+                "reasons": list(score.reasons),
+                "latency_ms": row.get("latency_ms") or 0,
+                "trace_id": row.get("trace_id") or "",
+                "preview": row.get("assistant_preview") or "",
+                "row": row,
+                "message": (
+                    f"[{index}/{total}] {mark} {case.id} "
+                    f"{float(row.get('latency_ms') or 0):.0f}ms"
+                    + (f" · {_routing_brief(row)}" if _routing_brief(row) else "")
+                    + (f" · {'; '.join(score.reasons)}" if score.reasons else "")
+                ),
+            },
+        )
+    return index, row, score
+
+
 def _run_chat_cases(
     suite: SuiteSpec,
     *,
@@ -572,72 +671,65 @@ def _run_chat_cases(
     cancel_event: Event | None = None,
 ) -> tuple[list[dict[str, Any]], list[CaseScore]]:
     client = ChatApiClient(base_url, api_key=api_key, timeout_sec=gate.timeout_sec)
-    case_rows: list[dict[str, Any]] = []
-    scores: list[CaseScore] = []
-    for index, case in enumerate(suite.cases, start=1):
-        _check_cancel(cancel_event)
-        _emit(
-            on_event,
-            {
-                "type": "case_started",
-                "run_id": run_id,
-                "suite": suite.name,
-                "case_id": case.id,
-                "title": case.title,
-                "index": index,
-                "total": len(suite.cases),
-                "message": f"[{index}/{len(suite.cases)}] 正在跑 {case.id} {case.title}",
-            },
-        )
-        repeats = max(1, int(case.repeat or gate.repeat or 1))
-        repeat_rows: list[dict[str, Any]] = []
-        repeat_scores: list[CaseScore] = []
-        for repeat_index in range(1, repeats + 1):
-            _check_cancel(cancel_event)
-            row, score = _run_case(
+    total = len(suite.cases)
+    workers = max(1, min(int(gate.concurrency or 1), total or 1))
+    io_lock = Lock()
+    ordered: list[tuple[dict[str, Any], CaseScore] | None] = [None] * total
+
+    def _store(index: int, row: dict[str, Any], score: CaseScore) -> None:
+        ordered[index - 1] = (row, score)
+
+    if workers == 1:
+        for index, case in enumerate(suite.cases, start=1):
+            _, row, score = _run_chat_case_job(
                 client,
                 case,
                 gate=gate,
-                run_id=f"{run_id}-r{repeat_index}" if repeats > 1 else run_id,
+                run_id=run_id,
                 index=index,
+                total=total,
+                suite_name=suite.name,
+                on_event=on_event,
+                cancel_event=cancel_event,
+                io_lock=io_lock,
             )
-            row["repeat_index"] = repeat_index
-            repeat_rows.append(row)
-            repeat_scores.append(score)
-        row, score = _collapse_repeats(case, repeat_rows, repeat_scores)
+            _store(index, row, score)
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = [
+                pool.submit(
+                    _run_chat_case_job,
+                    client,
+                    case,
+                    gate=gate,
+                    run_id=run_id,
+                    index=index,
+                    total=total,
+                    suite_name=suite.name,
+                    on_event=on_event,
+                    cancel_event=cancel_event,
+                    io_lock=io_lock,
+                )
+                for index, case in enumerate(suite.cases, start=1)
+            ]
+            try:
+                for future in as_completed(futures):
+                    _check_cancel(cancel_event)
+                    index, row, score = future.result()
+                    _store(index, row, score)
+            except EvalCancelled:
+                for future in futures:
+                    future.cancel()
+                raise
+
+    case_rows: list[dict[str, Any]] = []
+    scores: list[CaseScore] = []
+    for item in ordered:
+        if item is None:
+            raise RuntimeError("并发评测结果不完整")
+        row, score = item
         case_rows.append(row)
         scores.append(score)
-        mark = "PASS" if score.passed else "FAIL"
-        print(
-            f"[{index}/{len(suite.cases)}] {mark} {case.id} "
-            f"{row['latency_ms']:.0f}ms repeats={repeats} trace={row['trace_id']}"
-            + (f" reason={'; '.join(score.reasons)}" if score.reasons else ""),
-            flush=True,
-        )
-        _emit(
-            on_event,
-            {
-                "type": "case_finished",
-                "run_id": run_id,
-                "suite": suite.name,
-                "case_id": case.id,
-                "title": case.title,
-                "passed": score.passed,
-                "index": index,
-                "total": len(suite.cases),
-                "reasons": list(score.reasons),
-                "latency_ms": row.get("latency_ms") or 0,
-                "trace_id": row.get("trace_id") or "",
-                "preview": row.get("assistant_preview") or "",
-                "row": row,
-                "message": (
-                    f"[{index}/{len(suite.cases)}] {mark} {case.id} "
-                    f"{float(row.get('latency_ms') or 0):.0f}ms"
-                    + (f" · {_routing_brief(row)}" if _routing_brief(row) else "")
-                    + (f" · {'; '.join(score.reasons)}" if score.reasons else "")
-                ),
-            },
-        )
     return case_rows, scores
 
 

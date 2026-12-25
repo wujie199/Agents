@@ -116,7 +116,9 @@ def load_offline_config(
         config_dir=config_dir,
         profile=profile,
     )
-    cfg = load_rag_pipeline_config(config_path=resolved, config_dir=config_dir)
+    cfg = load_rag_pipeline_config(
+        config_path=resolved, config_dir=config_dir, profile=profile
+    )
     cfg, _ = apply_models_to_rag_config(cfg, models, config_dir=config_dir)
     return cfg
 

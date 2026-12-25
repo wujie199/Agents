@@ -90,6 +90,13 @@ class ChatAgentConfig:
     retrieval_llm_router: bool = False
     retrieval_router_role: str = "router_llm"
     retrieval_router_confidence_min: float = 0.6
+    retrieval_intent_recall: bool = False
+    retrieval_intent_examples_path: str = "config/intent_examples.yml"
+    retrieval_intent_recall_top_k: int = 5
+    retrieval_intent_recall_min_score: float = 0.45
+    retrieval_laya_router: bool = False
+    retrieval_laya_model_path: str = "D:/AI_coding/ocr/laya/multilingual"
+    retrieval_laya_confidence_min: float = 0.6
     # 知识类默认 True：主路径 A 固定直连；False 已不再把 knowledge 拧回 ReAct
     knowledge_direct_llm: bool = True
     # Path B 记忆工具（仅行动层 skill/profile 使用）
@@ -105,7 +112,7 @@ class ChatAgentConfig:
     web_search_prefetch_max_results: int = 5
     # 道路 CAD / workspace_info（自 DSH 迁入，行动层 ReAct 可调）
     enable_road_tools: bool = True
-    # RAG 可用命中：强命中最低分 + 问题内容词须出现在证据中
+    # 保留配置项以兼容旧文件；有检索片段时不再用分数或内容词把结果判成未命中
     rag_strong_min_score: float = 0.75
     rag_relevance_require_all_terms: bool = True
     remember_require_hitl: bool = True
@@ -433,6 +440,44 @@ def load_chat_config(
             chat.get(
                 "retrieval_router_confidence_min",
                 _DEFAULT.retrieval_router_confidence_min,
+            )
+        ),
+        retrieval_intent_recall=bool(
+            chat.get("retrieval_intent_recall", _DEFAULT.retrieval_intent_recall)
+        ),
+        retrieval_intent_examples_path=str(
+            chat.get(
+                "retrieval_intent_examples_path",
+                _DEFAULT.retrieval_intent_examples_path,
+            )
+            or _DEFAULT.retrieval_intent_examples_path
+        ),
+        retrieval_intent_recall_top_k=int(
+            chat.get(
+                "retrieval_intent_recall_top_k",
+                _DEFAULT.retrieval_intent_recall_top_k,
+            )
+        ),
+        retrieval_intent_recall_min_score=float(
+            chat.get(
+                "retrieval_intent_recall_min_score",
+                _DEFAULT.retrieval_intent_recall_min_score,
+            )
+        ),
+        retrieval_laya_router=bool(
+            chat.get("retrieval_laya_router", _DEFAULT.retrieval_laya_router)
+        ),
+        retrieval_laya_model_path=str(
+            chat.get(
+                "retrieval_laya_model_path",
+                _DEFAULT.retrieval_laya_model_path,
+            )
+            or _DEFAULT.retrieval_laya_model_path
+        ),
+        retrieval_laya_confidence_min=float(
+            chat.get(
+                "retrieval_laya_confidence_min",
+                _DEFAULT.retrieval_laya_confidence_min,
             )
         ),
         knowledge_direct_llm=bool(

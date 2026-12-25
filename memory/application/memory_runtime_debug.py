@@ -94,6 +94,7 @@ def chat_config_verify_snapshot(cc: Any) -> dict[str, Any]:
         "recall_tool_hint_on_miss": cc.recall_tool_hint_on_miss,
         "recall_skip_rag_when_prefetch_miss": cc.recall_skip_rag_when_prefetch_miss,
         "retrieval_llm_router": cc.retrieval_llm_router,
+        "retrieval_laya_router": cc.retrieval_laya_router,
     }
 
 

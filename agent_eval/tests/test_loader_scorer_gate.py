@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import threading
+import time
+from dataclasses import replace
+from unittest.mock import patch
+
 from agent_eval.program.adapters import run_routing_suite, validate_runner_inputs
 from agent_eval.program.client import TurnResponse
 from agent_eval.program.gate import evaluate_gate, evaluate_release_gate
 from agent_eval.program.loader import load_gate, load_suite, merge_suite_gate
 from agent_eval.program.metrics import aggregate_chat_metrics, case_chat_metrics, check_thresholds
 from agent_eval.program.paths import DATASETS_DIR
+from agent_eval.program.runner import _run_chat_cases
 from agent_eval.program.scorer import score_case
 
 
@@ -60,17 +66,24 @@ def test_component_and_scenario_suites_are_split():
     rag = load_suite("components/rag")
     memory = load_suite("components/memory")
     routing = load_suite("components/routing")
+    routing_laya = load_suite("components/routing_laya")
+    routing_llm = load_suite("components/routing_llm")
     knowledge = load_suite("scenarios/knowledge_qa")
     release = load_gate()
     assert rag.runner == "rag_eval"
     assert "hit@3" in (rag.gate.get("thresholds") or {})
     assert memory.runner == "memory_eval"
     assert routing.runner == "routing"
+    assert routing_laya.runner == "routing"
+    assert routing_laya.runner_config.get("layer") == "laya"
+    assert routing_llm.runner == "routing"
+    assert routing_llm.runner_config.get("layer") == "llm"
     assert knowledge.component == "rag"
     assert knowledge.runner == "chat"
     assert release.name == "release"
     assert "components/rag" in release.suites
     assert "scenarios/knowledge_qa" in release.suites
+    assert "scenarios/followup" in release.suites
     assert "scenarios/isolation" in release.suites
     assert "scenarios/web_search" in release.suites
     assert "scenarios/regression" in release.suites
@@ -93,6 +106,8 @@ def test_component_and_scenario_suites_are_split():
     validate_runner_inputs(rag)
     validate_runner_inputs(memory)
     validate_runner_inputs(routing)
+    validate_runner_inputs(routing_laya)
+    validate_runner_inputs(routing_llm)
     isolation = load_suite("scenarios/isolation")
     tenant_case = next(case for case in isolation.cases if case.id == "iso_tenant1_no_default_faq")
     assert tenant_case.tenant_id == "tenant1"
@@ -108,6 +123,35 @@ def test_score_case_passes_knowledge_answer():
     assert score.reasons == []
     metrics = case_chat_metrics(case, score, elapsed_sec=1.2)
     assert metrics["evidence_hit"] == 1.0
+
+
+def test_score_case_checks_followup_routing_intent():
+    case = next(item for item in load_suite("scenarios/followup").cases if item.id == "follow_01")
+    ok = score_case(
+        case,
+        _turn(
+            assistant_text="保修期限可在说明书或 APP 里查看。",
+            retrieval_intent="knowledge",
+            retrieval_plan={"intent": "knowledge", "run_rag": True, "run_skill": False},
+            rag_empty=True,
+            evidence_count=0,
+        ),
+        elapsed_sec=1.0,
+        timeout_sec=90,
+    )
+    assert ok.passed
+    bad = score_case(
+        case,
+        _turn(
+            assistant_text="保修期限可在说明书或 APP 里查看。",
+            retrieval_intent="recall",
+            retrieval_plan={"intent": "recall", "run_rag": False, "run_skill": False},
+        ),
+        elapsed_sec=1.0,
+        timeout_sec=90,
+    )
+    assert not bad.passed
+    assert any("retrieval_intent" in reason for reason in bad.reasons)
 
 
 def test_score_case_fails_missing_keyword_and_empty_rag():
@@ -262,7 +306,7 @@ def test_routing_component_suite_runs_offline():
     suite = load_suite("components/routing")
     rows, scores, metrics = run_routing_suite(suite)
     assert scores
-    assert metrics["intent_total"] >= 50
+    assert metrics["intent_total"] >= 40
     assert metrics["clarify_accuracy"] == 1.0
     assert 0.0 <= metrics["intent_accuracy"] <= 1.0
     assert 0.0 <= metrics["rag_decision_accuracy"] <= 1.0
@@ -286,10 +330,13 @@ def test_release_and_runtime_repeat_settings():
     merged_rag = merge_suite_gate(release, load_suite("components/rag"))
     assert runtime.repeat == 1
     assert runtime.max_steps == 12
+    assert runtime.concurrency == 4
     assert runtime.thresholds["latency_p95_ms"]["max"] == 180000
     assert smoke.repeat == 1
     assert merged_release.repeat == 2
     assert merged_release.max_steps == 12
+    assert merged_release.concurrency == 4
+    assert merged_rag.concurrency == 4
     assert merged_release.thresholds["latency_p95_ms"]["max"] == 180000
     assert merged_smoke.repeat == 1
     assert merged_smoke.max_steps == 12
@@ -423,3 +470,45 @@ def test_regression_metrics_and_report_include_trace_fields(tmp_path):
     assert "步数上限: `12`" in report
     assert "session_search" in report
     assert paths["details_jsonl"]
+
+
+def test_chat_cases_concurrency_keeps_case_order():
+    suite = load_suite("scenarios/chitchat")
+    gate = replace(merge_suite_gate(load_gate("runtime.yaml"), suite), concurrency=2, repeat=1)
+    active = 0
+    max_active = 0
+    active_lock = threading.Lock()
+
+    class _FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def chat_turn(self, **kwargs):
+            nonlocal active, max_active
+            with active_lock:
+                active += 1
+                max_active = max(max_active, active)
+            time.sleep(0.05)
+            with active_lock:
+                active -= 1
+            return _turn(
+                assistant_text="你好，我是助手。",
+                rag_empty=True,
+                evidence_count=0,
+                session_id=kwargs.get("session_id") or "s1",
+            )
+
+        def end_session(self, **kwargs):
+            return None
+
+    with patch("agent_eval.program.runner.ChatApiClient", _FakeClient):
+        rows, scores = _run_chat_cases(
+            suite,
+            gate=gate,
+            run_id="conc",
+            base_url="http://127.0.0.1:8080",
+            api_key=None,
+        )
+    assert [row["id"] for row in rows] == [case.id for case in suite.cases]
+    assert len(scores) == len(suite.cases)
+    assert max_active >= 2

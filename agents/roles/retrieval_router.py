@@ -4,8 +4,8 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
-from typing import Any, Optional
+from dataclasses import dataclass, replace
+from typing import Any, Optional, Sequence
 
 from orchestration.chat.chat_config import ChatAgentConfig, force_agent_components
 from agents.context_builder import (
@@ -26,7 +26,7 @@ from agents.context_builder import (
 
 Intent = str  # recall | knowledge | skill | profile | chitchat | clarify | recall_and_knowledge | legacy
 RecallStrategy = str  # none | meta_recent | semantic | browse
-ROUTING_RULES_VERSION = "2026.12.24-p0"
+ROUTING_RULES_VERSION = "2026.12.25-compact"
 
 
 @dataclass(frozen=True)
@@ -44,6 +44,11 @@ class RetrievalPlan:
     rules_version: str = ROUTING_RULES_VERSION
     skip_rag_reason: Optional[str] = None
     skip_recall_reason: Optional[str] = None
+    task_kind: str = "simple"
+    one_step: bool = True
+    complexity_reason: str = ""
+    resolved_query: str = ""
+    task_steps: tuple[dict[str, Any], ...] = ()
 
     def to_debug_dict(self) -> dict[str, Any]:
         channels = []
@@ -68,6 +73,9 @@ class RetrievalPlan:
             "recall_scope": self.recall_scope,
             "intent_source": self.intent_source,
             "rules_version": self.rules_version,
+            "task_kind": self.task_kind,
+            "one_step": self.one_step,
+            "complexity_reason": self.complexity_reason,
         }
 
     def to_audit_dict(self) -> dict[str, Any]:
@@ -84,6 +92,11 @@ class RetrievalPlan:
             "run_l4": self.run_l4,
             "skip_rag_reason": self.skip_rag_reason,
             "skip_recall_reason": self.skip_recall_reason,
+            "task_kind": self.task_kind,
+            "one_step": self.one_step,
+            "complexity_reason": self.complexity_reason,
+            "resolved_query": self.resolved_query,
+            "task_steps": [dict(step) for step in self.task_steps],
         }
 
 
@@ -116,18 +129,10 @@ def _attach_recall_routing(
         return plan
     scope = resolve_recall_scope(query, cfg)
     strategy = resolve_recall_strategy(query, cfg, intent=plan.intent)
-    return RetrievalPlan(
-        intent=plan.intent,
-        run_session_search=plan.run_session_search,
-        run_rag=plan.run_rag,
-        run_skill=plan.run_skill,
-        run_l4=plan.run_l4,
+    return replace(
+        plan,
         recall_strategy=strategy,
         recall_scope=scope,
-        intent_source=plan.intent_source,
-        rules_version=plan.rules_version,
-        skip_rag_reason=plan.skip_rag_reason,
-        skip_recall_reason=plan.skip_recall_reason,
     )
 
 
@@ -195,6 +200,8 @@ def validate_llm_intent(query: str, cfg: ChatAgentConfig, llm_intent: Intent) ->
         return False
     if is_vague_query(q) and llm_intent not in ("clarify", "chitchat"):
         return False
+    if llm_intent == "clarify" and not is_vague_query(q):
+        return False
     hard = classify_intent_hard_rules(q, cfg)
     if hard is not None and llm_intent != hard:
         return False
@@ -209,26 +216,118 @@ def resolve_intent(query: str, cfg: ChatAgentConfig) -> tuple[Intent, str]:
     return classify_intent(query, cfg), "regex"
 
 
+def accept_laya_intent(
+    query: str,
+    cfg: ChatAgentConfig,
+    regex_intent: Intent,
+    laya_intent: Intent,
+    confidence: float,
+) -> bool:
+    """Laya 可确认正则，但只能在歧义句上改判；混合意图不得被收成纯回忆。"""
+    q = (query or "").strip()
+    if not laya_intent or confidence < cfg.retrieval_laya_confidence_min:
+        return False
+    allowed = validate_llm_intent(q, cfg, laya_intent)
+    if not allowed:
+        from agents.roles.laya_router import looks_like_tool_query
+
+        skill_paraphrase = (
+            laya_intent == "skill"
+            and confidence >= max(cfg.retrieval_laya_confidence_min, 0.85)
+            and looks_like_tool_query(q)
+        )
+        if not skill_paraphrase:
+            return False
+        hard = classify_intent_hard_rules(q, cfg)
+        if hard is not None and laya_intent != hard:
+            return False
+    if laya_intent == regex_intent:
+        return True
+    if not is_ambiguous_for_llm_router(q, cfg):
+        return False
+    if regex_intent == "recall_and_knowledge" and laya_intent == "recall":
+        return False
+    if (
+        regex_intent == "knowledge"
+        and laya_intent in {"recall", "recall_and_knowledge"}
+        and not is_recall_query(q)
+    ):
+        return False
+    return True
+
+
 async def resolve_intent_async(
     query: str,
     cfg: ChatAgentConfig,
     *,
     models: Any = None,
+    history: Optional[Sequence[dict]] = None,
 ) -> tuple[Intent, str]:
-    """异步意图解析：硬规则 → 正则 →（歧义时）LLM guardrail。"""
+    """异步意图解析：确定性匹配 → 语义召回 → Laya →（仍不确定时）大模型。"""
+    from agents.roles.task_planner import ground_query_with_history
+
+    grounded, used_history = ground_query_with_history(query, history)
+    classify_query = grounded if used_history else query
     intent, source = resolve_intent(query, cfg)
-    if source == "hard_rule":
+    if source == "hard_rule" and not used_history:
         return intent, source
+    if used_history:
+        intent, source = resolve_intent(classify_query, cfg)
+        source = f"{source}|history"
+        if source.startswith("hard_rule"):
+            return intent, source
+    query = classify_query
+
+    candidates = []
+    if getattr(cfg, "retrieval_intent_recall", False):
+        from agents.roles.intent_recall import (
+            candidate_intents,
+            recall_similar_intents,
+        )
+
+        hits = await recall_similar_intents(query, cfg, models)
+        candidates = list(hits)
+        # 正则基线也放入候选，避免召回漏掉确定性结果
+        allowed = candidate_intents(hits, intent)
+        if intent and all(getattr(item, "intent", "") != intent for item in candidates):
+            candidates.append({"intent": intent, "text": "", "score": None})
+        if allowed and hits:
+            source = f"{source}|recall:{','.join(allowed)}"
+
+    if cfg.retrieval_laya_router:
+        import asyncio
+
+        from agents.roles.laya_router import classify_intent_laya
+
+        laya_intent, confidence, _raw = await asyncio.to_thread(
+            classify_intent_laya, query, cfg, candidates
+        )
+        if accept_laya_intent(query, cfg, intent, laya_intent, confidence):
+            return laya_intent, f"laya:{confidence:.2f}"
+        if laya_intent:
+            intent, source = intent, f"regex:laya_rejected:{confidence:.2f}"
+        if not cfg.retrieval_llm_router or models is None:
+            return intent, source
     if not cfg.retrieval_llm_router or models is None:
         return intent, source
     if not is_ambiguous_for_llm_router(query, cfg):
         return intent, source
     from agents.prompts.retrieval_llm import classify_intent_llm
 
-    llm_intent, confidence = await classify_intent_llm(query, cfg, models)
+    llm_intent, confidence = await classify_intent_llm(
+        query, cfg, models, candidates=candidates
+    )
     if confidence < cfg.retrieval_router_confidence_min:
-        return intent, source
+        return intent, f"regex:llm_rejected:{confidence:.2f}"
     if not validate_llm_intent(query, cfg, llm_intent):
+        return intent, f"regex:llm_rejected:{confidence:.2f}"
+    if intent == "recall_and_knowledge" and llm_intent == "recall":
+        return intent, f"regex:llm_rejected:{confidence:.2f}"
+    if (
+        intent == "knowledge"
+        and llm_intent in {"recall", "recall_and_knowledge"}
+        and not is_recall_query(query)
+    ):
         return intent, f"regex:llm_rejected:{confidence:.2f}"
     return llm_intent, f"llm:{confidence:.2f}"
 
@@ -238,18 +337,10 @@ def _plan_with_routing_meta(
     *,
     intent_source: str,
 ) -> RetrievalPlan:
-    return RetrievalPlan(
-        intent=plan.intent,
-        run_session_search=plan.run_session_search,
-        run_rag=plan.run_rag,
-        run_skill=plan.run_skill,
-        run_l4=plan.run_l4,
-        recall_strategy=plan.recall_strategy,
-        recall_scope=plan.recall_scope,
+    return replace(
+        plan,
         intent_source=intent_source,
         rules_version=ROUTING_RULES_VERSION,
-        skip_rag_reason=plan.skip_rag_reason,
-        skip_recall_reason=plan.skip_recall_reason,
     )
 
 
@@ -265,6 +356,7 @@ def should_use_direct_llm_for_intent(
     *,
     rag_evidence_hit: bool = False,
     force_direct: bool = False,
+    task_kind: str = "simple",
 ) -> bool:
     """主路径 A 直连 vs 行动层 ReAct。
 
@@ -278,6 +370,8 @@ def should_use_direct_llm_for_intent(
     del rag_evidence_hit  # 主路径不因 miss 改走 ReAct
     if force_direct:
         return True
+    if str(task_kind or "simple") == "complex":
+        return False
     # 行动层：skill / profile 在启用记忆或道路工具时走 ReAct
     del cfg
     if intent == "skill":
@@ -371,8 +465,33 @@ def _plan_from_intent(
     )
 
 
-def _finalize_plan(query: str, cfg: ChatAgentConfig, plan: RetrievalPlan) -> RetrievalPlan:
-    return _attach_recall_routing(plan, query, cfg)
+def _attach_task_decision(
+    plan: RetrievalPlan,
+    query: str,
+    cfg: ChatAgentConfig,
+    history: Optional[Sequence[dict]] = None,
+) -> RetrievalPlan:
+    from agents.roles.task_planner import classify_task
+
+    decision = classify_task(query, plan.intent, cfg, history)
+    return replace(
+        plan,
+        task_kind=decision.task_kind,
+        one_step=decision.one_step,
+        complexity_reason=decision.reason,
+        resolved_query=decision.resolved_query,
+        task_steps=decision.steps,
+    )
+
+
+def _finalize_plan(
+    query: str,
+    cfg: ChatAgentConfig,
+    plan: RetrievalPlan,
+    history: Optional[Sequence[dict]] = None,
+) -> RetrievalPlan:
+    routed = _attach_recall_routing(plan, query, cfg)
+    return _attach_task_decision(routed, query, cfg, history)
 
 
 def classify_intent(query: str, cfg: ChatAgentConfig) -> Intent:
@@ -432,7 +551,9 @@ def build_retrieval_plan(
     cfg = force_agent_components(cfg)
     intent, source = resolve_intent(query, cfg)
     base = _plan_from_intent(intent, query, cfg, enable_rag=True)
-    return _finalize_plan(query, cfg, _plan_with_routing_meta(base, intent_source=source))
+    return _finalize_plan(
+        query, cfg, _plan_with_routing_meta(base, intent_source=source)
+    )
 
 
 def _log_retrieval_plan(
@@ -468,6 +589,7 @@ async def build_retrieval_plan_async(
     enable_rag: bool = True,
     models: Any = None,
     ctx: Any = None,
+    history: Optional[Sequence[dict]] = None,
 ) -> RetrievalPlan:
     from infra.infrastructure.observability.langfuse_trace import (
         langfuse_stage,
@@ -480,9 +602,23 @@ async def build_retrieval_plan_async(
         metadata={"orchestration": cfg.retrieval_orchestration},
     ) as router_attrs:
         cfg = force_agent_components(cfg)
-        intent, source = await resolve_intent_async(query, cfg, models=models)
-        base = _plan_from_intent(intent, query, cfg, enable_rag=True)
-        plan = _finalize_plan(query, cfg, _plan_with_routing_meta(base, intent_source=source))
+        intent, source = await resolve_intent_async(
+            query, cfg, models=models, history=history
+        )
+        plan_query = query
+        if history:
+            from agents.roles.task_planner import ground_query_with_history
+
+            grounded, used_history = ground_query_with_history(query, history)
+            if used_history:
+                plan_query = grounded
+        base = _plan_from_intent(intent, plan_query, cfg, enable_rag=True)
+        plan = _finalize_plan(
+            query,
+            cfg,
+            _plan_with_routing_meta(base, intent_source=source),
+            history=history,
+        )
         _log_retrieval_plan(ctx, query, plan, intent_source=plan.intent_source)
         if ctx is not None and isinstance(getattr(ctx, "extra", None), dict):
             ctx.extra["retrieval_plan_audit"] = plan.to_audit_dict()

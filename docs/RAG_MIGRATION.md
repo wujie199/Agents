@@ -15,7 +15,7 @@
 
 ## 配置
 
-- 基座：`config/rag.yml`；profile：`config/rag.faq.yml`、`config/rag.contract.yml`
+- 基座与 profile 均在 `config/rag.yml`（`profiles.faq` / `profiles.general` / `profiles.contract` / `profiles.production`）
 - 加载：`knowledge/rag/config/` → `load_rag_pipeline_config()`
 - 环境变量：`RAG_CONFIG`（兼容旧名 `RAG_PIPELINE_CONFIG`）
 - Collection 默认 **`agent`**（`embedding.versioned_collection` 可后缀模型 slug）

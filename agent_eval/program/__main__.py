@@ -43,6 +43,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--run-id", default=None, help="本次运行 ID")
     parser.add_argument("--api-key", default=None, help="可选，默认读 CHAT_API_KEY")
     parser.add_argument("--dry-run", action="store_true", help="只校验测试集和门禁，不调用 Agent")
+    parser.add_argument(
+        "--concurrency",
+        type=int,
+        default=None,
+        help="覆盖 Chat/RAG 评测并发数，默认读 runtime.yaml",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -53,6 +59,7 @@ def main(argv: list[str] | None = None) -> int:
             run_id=args.run_id,
             api_key=args.api_key,
             dry_run=args.dry_run,
+            concurrency_override=args.concurrency,
         )
     except Exception as exc:
         print(f"agent_eval 失败: {exc}", file=sys.stderr)

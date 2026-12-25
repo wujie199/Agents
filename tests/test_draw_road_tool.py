@@ -112,7 +112,27 @@ def test_format_road_drawing_html() -> None:
     html = _format_road_drawing_html(
         {"svg": svg, "summary": "测试图", "road_type": "straight"}
     )
-    assert "🛣️" in html and "<svg" in html and "<script" not in html.lower()
+    assert "🛣️" in html and "data:image/svg+xml;base64," in html
+    assert "<script" not in html.lower()
+    encoded = html.split("base64,", 1)[1].split('"', 1)[0]
+    import base64
+
+    decoded = base64.b64decode(encoded).decode("utf-8")
+    assert "<svg" in decoded and "<script" not in decoded.lower()
+
+
+def test_chat_stream_forwards_drawing_event() -> None:
+    from interfaces.web.app import _chat_stream_drawing_json, _format_road_drawing_html
+
+    svg = '<svg xmlns="http://www.w3.org/2000/svg"><circle/></svg>'
+    payload = _chat_stream_drawing_json(
+        {"type": "drawing", "svg": svg, "summary": "直线段", "road_type": "straight"}
+    )
+    assert payload.startswith('{"type": "drawing"')
+    data = json.loads(payload)
+    assert data["svg"] == svg
+    html = _format_road_drawing_html(data)
+    assert "data:image/svg+xml;base64," in html and "直线段" in html
 
 
 @pytest.mark.asyncio

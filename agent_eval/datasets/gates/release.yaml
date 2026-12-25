@@ -12,6 +12,7 @@ suites:
   - scenarios/skill_draw
   - scenarios/clarify
   - scenarios/chitchat
+  - scenarios/followup
   - scenarios/isolation
   - scenarios/web_search
   - scenarios/regression

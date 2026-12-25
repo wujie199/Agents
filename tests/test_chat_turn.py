@@ -50,8 +50,10 @@ def test_build_chat_messages_order():
     )
     assert msgs[0]["role"] == "system"
     assert "张三" in msgs[0]["content"]
-    assert "片段" in msgs[0]["content"]
+    assert "片段" not in msgs[0]["content"]
     assert msgs[1] == {"role": "user", "content": "上一轮"}
+    assert msgs[-2]["content"].startswith("【本轮检索材料】")
+    assert "片段" in msgs[-2]["content"]
     assert msgs[-1] == {"role": "user", "content": "你好"}
 
 
@@ -120,7 +122,10 @@ async def test_run_chat_turn_memory_and_rag():
     mock_llm.ainvoke.assert_awaited_once()
     messages = mock_llm.ainvoke.call_args[0][0]
     assert "L1 memory" in messages[0]["content"]
-    assert "2-3 天" in messages[0]["content"]
+    assert "2-3 天" not in messages[0]["content"]
+    joined = "\n".join(str(m.get("content") or "") for m in messages)
+    assert "2-3 天" in joined
+    assert messages[-2]["content"].startswith("【本轮检索材料】")
 
     assert memory.persist_turn.await_count == 2
     calls = [c.args[1] for c in memory.persist_turn.await_args_list]

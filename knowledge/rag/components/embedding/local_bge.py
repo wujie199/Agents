@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from pathlib import Path
+from threading import Lock
 from typing import List, Optional
 
 from knowledge.model_mount import (
@@ -67,6 +68,7 @@ class LocalBgeEmbedding:
         if device is not None:
             kwargs["device"] = device
         self._model = SentenceTransformer(self._model_dir, **kwargs)
+        self._infer_lock = Lock()
         _log.info("已加载本地 embedding: %s", self._model_dir)
 
     @property
@@ -85,11 +87,12 @@ class LocalBgeEmbedding:
     def embed(self, texts: List[str]) -> List[List[float]]:
         if not texts:
             return []
-        vectors = self._model.encode(
-            texts,
-            normalize_embeddings=self._normalize,
-            convert_to_numpy=True,
-        )
+        with self._infer_lock:
+            vectors = self._model.encode(
+                texts,
+                normalize_embeddings=self._normalize,
+                convert_to_numpy=True,
+            )
         return vectors.tolist()
 
     async def aembed(self, texts: List[str]) -> List[List[float]]:

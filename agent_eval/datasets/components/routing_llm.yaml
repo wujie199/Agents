@@ -1,0 +1,28 @@
+name: routing_llm
+component: routing
+kind: component
+runner: routing
+version: "2026-12-25"
+description: LLM 路由评测。歧义句必须打到 router_llm；最终意图看 guardrail 之后，model_accuracy 统计大模型原始标签。
+runner_config:
+  layer: llm
+  fixture: agent_eval/datasets/golden/routing/routing_llm.yml
+  clarify_queries: []
+gate:
+  min_pass_rate: 1.0
+  blocker_must_pass: true
+  thresholds:
+    intent_accuracy: { min: 1.0 }
+    layer_invoke_accuracy: { min: 1.0 }
+    guardrail_accuracy: { min: 1.0 }
+cases:
+  - id: routing_llm_job
+    title: LLM 意图路由评测
+    component: routing
+    scenario: routing_llm
+    tags: [component, routing, llm]
+    blocker: true
+    turns:
+      - message: routing llm eval job
+    expect:
+      nonempty: false

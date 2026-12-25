@@ -40,7 +40,7 @@ def _ctx() -> RunContext:
 
 
 def test_build_memory_tools_includes_web_search_only_without_prefetch():
-    """外搜固定走 prepare 预取，不注册行动层 web_search。"""
+    """复杂任务走 ReAct，检索工具需要注册给行动层。"""
     tools = build_memory_tools(
         _ctx(),
         ChatAgentConfig(
@@ -50,11 +50,12 @@ def test_build_memory_tools_includes_web_search_only_without_prefetch():
         ),
     )
     names = {t.name for t in tools}
-    assert "web_search" not in names
+    assert "web_search" in names
+    assert "rag_search" in names
 
 
 def test_build_memory_tools_skips_web_search_when_prefetch():
-    """主路径 A：prefetch 开启则不注册 web_search 工具。"""
+    """简单任务仍可预取；复杂任务的 ReAct 仍要能调用检索工具。"""
     tools = build_memory_tools(
         _ctx(),
         ChatAgentConfig(
@@ -64,7 +65,8 @@ def test_build_memory_tools_skips_web_search_when_prefetch():
         ),
     )
     names = {t.name for t in tools}
-    assert "web_search" not in names
+    assert "web_search" in names
+    assert "rag_search" in names
     assert "session_search" in names
 
 
@@ -79,7 +81,8 @@ def test_build_memory_tools_web_search_only():
         ),
     )
     names = {t.name for t in tools}
-    assert "web_search" not in names
+    assert "web_search" in names
+    assert "rag_search" in names
     assert "session_search" in names
 
 

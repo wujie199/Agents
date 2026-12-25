@@ -44,6 +44,7 @@ _PROMPT = """你是检索路由助手。根据用户问题选择唯一意图标�
 
 只输出 JSON：{{"intent":"...", "confidence":0.0-1.0}}
 用户问题：{query}
+{recall_block}
 """
 
 
@@ -61,10 +62,47 @@ async def _invoke_router_llm(llm: Any, prompt: str) -> str:
     return str(response or "").strip()
 
 
+def _recall_block(candidates: Any) -> str:
+    if not candidates:
+        return ""
+    lines: list[str] = []
+    intents: list[str] = []
+    for item in candidates:
+        if isinstance(item, dict):
+            intent = str(item.get("intent") or "").strip()
+            text = str(item.get("text") or "").strip()
+            score = item.get("score")
+        else:
+            intent = str(getattr(item, "intent", "") or "").strip()
+            text = str(getattr(item, "text", "") or "").strip()
+            score = getattr(item, "score", None)
+        if intent and intent not in intents:
+            intents.append(intent)
+        if not intent:
+            continue
+        score_text = ""
+        if score is not None:
+            try:
+                score_text = f" score={float(score):.2f}"
+            except (TypeError, ValueError):
+                score_text = ""
+        if text:
+            lines.append(f"- {intent}: {text}{score_text}")
+        else:
+            lines.append(f"- {intent}{score_text}")
+    if not lines:
+        return ""
+    block = "语义召回的相近意图样例：\n" + "\n".join(lines[:8])
+    if intents:
+        block += "\n优先从这些候选意图中选择：" + "、".join(intents)
+    return block
+
+
 async def classify_intent_llm(
     query: str,
     cfg: ChatAgentConfig,
     models: Any,
+    candidates: Any = None,
 ) -> Tuple[Intent, float]:
     from agents.roles.retrieval_router import classify_intent as regex_intent
 
@@ -73,7 +111,7 @@ async def classify_intent_llm(
         return "chitchat", 1.0
     try:
         llm = models.get_model(cfg.retrieval_router_role)
-        prompt = _PROMPT.format(query=q[:500])
+        prompt = _PROMPT.format(query=q[:500], recall_block=_recall_block(candidates))
         text = await _invoke_router_llm(llm, prompt)
         data = _parse_json(text)
         intent = str(data.get("intent", "")).lower()

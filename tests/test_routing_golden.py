@@ -54,6 +54,8 @@ def test_routing_golden_plan(scenario):
 
     cfg = _cfg()
     query = scenario["query"]
+    if scenario.get("expect_ambiguous") is True:
+        assert is_ambiguous_for_llm_router(query, cfg), scenario["id"]
     intent, source = resolve_intent(query, cfg)
     assert intent == scenario["expect_intent"], (
         f"{scenario['id']}: intent {intent} != {scenario['expect_intent']}"
@@ -68,12 +70,16 @@ def test_routing_golden_plan(scenario):
     if expected_strategy := scenario.get("expect_recall_strategy"):
         assert plan.recall_strategy == expected_strategy, scenario["id"]
 
-    if scenario.get("expect_session_search") is True:
-        assert plan.run_session_search, scenario["id"]
+    if "expect_session_search" in scenario:
+        assert bool(plan.run_session_search) is bool(scenario["expect_session_search"]), scenario["id"]
     if scenario.get("expect_rag") is False:
         assert not plan.run_rag, scenario["id"]
     if scenario.get("expect_rag") is True:
         assert plan.run_rag, scenario["id"]
+    if "expect_skill" in scenario:
+        assert bool(plan.run_skill) is bool(scenario["expect_skill"]), scenario["id"]
+    if "expect_l4" in scenario:
+        assert bool(plan.run_l4) is bool(scenario["expect_l4"]), scenario["id"]
     if scenario.get("expect_scope") == "user":
         assert plan.recall_scope == "user"
         assert resolve_recall_scope(query, cfg) == "user"
@@ -81,7 +87,7 @@ def test_routing_golden_plan(scenario):
 
 def test_routing_golden_count():
     scenarios = _load_scenarios()
-    assert len(scenarios) >= 50
+    assert 40 <= len(scenarios) <= 80
 
 
 def test_classify_intent_matches_resolve_intent_for_non_hard():

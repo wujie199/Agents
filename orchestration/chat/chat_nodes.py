@@ -38,7 +38,7 @@ from agents.context_builder import (
     is_recall_stored_fact_query,
 )
 from memory.application.name_remember import auto_remember_name_intro
-from memory.application.l0_context import apply_l0_to_turn_messages
+from memory.application.l0_context import apply_l0_to_turn_messages, maybe_precheck_l0_context
 from memory.application.l4_context import apply_l4_prefetch_to_messages
 from agents.roles.evidence_fusion import fuse_evidence
 from agents.roles.rag_relevance import (
@@ -47,6 +47,7 @@ from agents.roles.rag_relevance import (
 )
 from agents.prompts.prompt_builder import (
     CLARIFY_HINT,
+    EVIDENCE_GROUNDING_RULES,
     MULTI_SOURCE_GROUNDING_RULES,
     PROFILE_NAME_HINT,
     RAG_MISS_ANSWER_HINT,
@@ -242,31 +243,30 @@ async def _build_turn_messages_body(
         },
     )
 
-    # ── P2: L2 history 与 Router 并行化 ──
-    history, retrieval_plan = await asyncio.gather(
-        perf_await(
-            ctx,
-            "L2.load_history",
-            fetch_turn_history(
-                memory,
-                ctx.request,
-                max_turns=cfg.max_history_turns,
-                turn_buffer=ctx.turn_buffer,
-            ),
-            history_count_hint=cfg.max_history_turns,
+    # 意图识别先看最近对话，再决定简单任务还是复杂任务
+    history = await perf_await(
+        ctx,
+        "L2.load_history",
+        fetch_turn_history(
+            memory,
+            ctx.request,
+            max_turns=cfg.max_history_turns,
+            turn_buffer=ctx.turn_buffer,
         ),
-        perf_await(
-            ctx,
-            "ROUTER.build_plan",
-            build_retrieval_plan_async(
-                user_message,
-                cfg,
-                enable_rag=enable_rag,
-                models=ctx.models,
-                ctx=ctx,
-            ),
-            query=user_message,
+        history_count_hint=cfg.max_history_turns,
+    )
+    retrieval_plan = await perf_await(
+        ctx,
+        "ROUTER.build_plan",
+        build_retrieval_plan_async(
+            user_message,
+            cfg,
+            enable_rag=enable_rag,
+            models=ctx.models,
+            ctx=ctx,
+            history=history,
         ),
+        query=user_message,
     )
     trace_layer_trigger(
         ctx,
@@ -282,6 +282,10 @@ async def _build_turn_messages_body(
     if isinstance(getattr(ctx, "extra", None), dict):
         ctx.extra["retrieval_intent"] = retrieval_plan.intent
         ctx.extra["retrieval_plan_audit"] = retrieval_plan.to_audit_dict()
+        ctx.extra["task_kind"] = retrieval_plan.task_kind
+        ctx.extra["one_step"] = retrieval_plan.one_step
+        ctx.extra["complexity_reason"] = retrieval_plan.complexity_reason
+        ctx.extra["task_steps"] = [dict(step) for step in retrieval_plan.task_steps]
 
     from memory.application.memory_graph_state import sync_pending_deltas_from_hot
 
@@ -307,12 +311,14 @@ async def _build_turn_messages_body(
             ctx.extra["force_direct_llm"] = True
     from memory.application.memory_views import list_pending_l1_deltas
 
+    complex_task = retrieval_plan.task_kind == "complex"
     parallel_rag = (
         enable_rag
         and retrieval_plan.run_rag
         and retrieval_plan.intent not in ("recall",)
+        and not complex_task
     )
-    web_intent_ok = should_prefetch_web_search(retrieval_plan.intent, cfg)
+    web_intent_ok = should_prefetch_web_search(retrieval_plan.intent, cfg) and not complex_task
     policy = str(getattr(cfg, "web_search_policy", "on_weak") or "on_weak").lower()
     # always：可与 RAG/记忆三路并行；其余策略先内检再按 grade 决定是否外搜
     prefetch_web_eager = web_intent_ok and policy == "always"
@@ -334,7 +340,16 @@ async def _build_turn_messages_body(
             history,
             user_message,
             cfg,
-            retrieval_plan=retrieval_plan,
+            retrieval_plan=(
+                replace(
+                    retrieval_plan,
+                    run_session_search=False,
+                    run_skill=False,
+                    run_l4=False,
+                )
+                if complex_task
+                else retrieval_plan
+            ),
         ),
         intent=retrieval_plan.intent,
         query=user_message,
@@ -414,7 +429,7 @@ async def _build_turn_messages_body(
     )
 
     evidence_text = ""
-    run_rag = enable_rag and retrieval_plan.run_rag
+    run_rag = enable_rag and retrieval_plan.run_rag and not complex_task
     if (
         run_rag
         and cfg.recall_skip_rag_when_prefetch_hit
@@ -658,9 +673,10 @@ async def _build_turn_messages_body(
                 },
             )
 
-    rag_miss = rag_attempted and rag_grade == "miss"
-    # 弱相关：有片段但不算可用命中（避免施工图当特产答案）
-    rag_evidence_hit = bool(rag_grade == "strong")
+    rag_has_evidence = bool(bundle and bundle.evidences)
+    # 只有完全没搜到才算知识库未命中；有片段就交给模型判断
+    rag_miss = rag_attempted and not rag_has_evidence
+    rag_evidence_hit = rag_has_evidence
     web_evidence_text = ""
     if prefetch_web and isinstance(web_payload, dict):
         web_evidence_text = format_web_search_evidence(
@@ -696,20 +712,15 @@ async def _build_turn_messages_body(
             evidence_text = web_evidence_text
         if prefetch_web:
             evidence_text = f"{evidence_text.rstrip()}\n\n{MULTI_SOURCE_GROUNDING_RULES}"
-            if rag_grade in ("weak", "miss") and "未找到" not in evidence_text:
+            if rag_miss and "未找到" not in evidence_text:
                 evidence_text = (
                     f"{evidence_text.rstrip()}\n"
-                    "知识库未命中可靠片段时，请明确说明当前知识库中未找到相关资料；"
+                    "知识库未检索到片段时，请明确说明当前知识库中未找到相关资料；"
                     "联网结果同样无法回答时，不要编造。"
                 )
-    elif rag_grade == "weak" and evidence_text.strip() and cfg.evidence_strict_grounding:
-        # 弱相关且未外搜：提醒模型勿硬套无关片段
+    elif rag_has_evidence and evidence_text.strip() and cfg.evidence_strict_grounding:
         if "【回答约束】" not in evidence_text:
-            evidence_text = (
-                f"{evidence_text.rstrip()}\n\n"
-                "【回答约束】上方知识库片段可能与问题主题不完全匹配；"
-                "仅在片段确实能回答时使用，否则明确说明资料不足，不要编造。"
-            )
+            evidence_text = f"{evidence_text.rstrip()}\n\n{EVIDENCE_GROUNDING_RULES}"
 
     ev_count = len(bundle.evidences) if bundle and bundle.evidences else 0
     if isinstance(getattr(ctx, "extra", None), dict):
@@ -725,6 +736,7 @@ async def _build_turn_messages_body(
             cfg,
             rag_evidence_hit=rag_evidence_hit,
             force_direct=bool(ctx.extra.get("force_direct_llm")),
+            task_kind=retrieval_plan.task_kind,
         )
         ctx.extra["generation_mode"] = "pipeline" if _gen_direct else "react"
 
@@ -794,6 +806,16 @@ async def _build_turn_messages_body(
                 else WEB_PREFETCH_ANSWER_HINT
             )
 
+    if complex_task:
+        from agents.roles.task_planner import format_task_plan_hint
+
+        plan_hint = format_task_plan_hint(
+            retrieval_plan.task_steps,
+            reason=retrieval_plan.complexity_reason,
+        )
+        if plan_hint:
+            tool_hints = f"{tool_hints}\n{plan_hint}".strip() if tool_hints else plan_hint
+
     messages = build_chat_messages(
         memory_system=sanitize_memory_text_for_chat(snap.memory_text),
         user_message=user_message,
@@ -808,6 +830,12 @@ async def _build_turn_messages_body(
         messages,
         memory_snapshot_hash=snap.hash,
         chat_cfg=cfg,
+    )
+    messages = await maybe_precheck_l0_context(
+        ctx,
+        messages,
+        chat_cfg=cfg,
+        memory_snapshot_hash=snap.hash,
     )
     agent_debug(
         "PROMPT",
@@ -897,6 +925,7 @@ async def _build_turn_messages_body(
                 cfg,
                 rag_evidence_hit=rag_evidence_hit,
                 force_direct=bool((ctx.extra or {}).get("force_direct_llm")),
+                task_kind=retrieval_plan.task_kind,
             ),
             "pending_remember": (ctx.extra or {}).get("pending_remember"),
             "force_direct_llm": bool((ctx.extra or {}).get("force_direct_llm")),
@@ -958,6 +987,10 @@ async def _build_turn_messages_body(
         "web_trigger_reason": web_trigger_reason,
         "rag_grade": rag_grade,
         "generation_mode": (ctx.extra or {}).get("generation_mode") or "pipeline",
+        "task_kind": retrieval_plan.task_kind,
+        "one_step": retrieval_plan.one_step,
+        "complexity_reason": retrieval_plan.complexity_reason,
+        "task_steps": [dict(step) for step in retrieval_plan.task_steps],
     }
     rag_empty = rag_miss if rag_attempted else (bundle.empty if bundle else True)
     span_attrs["evidence_count"] = ev_count

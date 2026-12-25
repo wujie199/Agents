@@ -194,6 +194,9 @@ async def end_agent_session(
     if mgr is not None:
         await mgr.on_session_end(ctx.request)
         mgr.flush_pending(timeout=5.0)
+    from memory.application.l0_context import cleanup_l0_session
+
+    cleanup_l0_session(ctx)
     if not isinstance(summary, dict):
         summary = {}
     summary["l1_extract_pending"] = l1_extract_pending

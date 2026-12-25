@@ -82,3 +82,16 @@ def test_build_chat_messages_tool_hints():
         tool_hints="请调用 session_search",
     )
     assert "session_search" in msgs[0]["content"]
+
+
+def test_rag_evidence_stays_out_of_system_prompt():
+    msgs = build_chat_messages(
+        memory_system="sys",
+        user_message="尘盒多久清理一次",
+        evidence_text="【知识库检索】\n建议每 2-3 天清理。",
+        history=[{"role": "assistant", "content": "上一轮回答"}],
+    )
+    assert "2-3 天" not in msgs[0]["content"]
+    assert msgs[-2]["content"].startswith("【本轮检索材料】")
+    assert "2-3 天" in msgs[-2]["content"]
+    assert msgs[-1]["content"] == "尘盒多久清理一次"
